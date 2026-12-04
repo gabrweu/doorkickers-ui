@@ -1,7 +1,8 @@
 # Developer install: dry-runs the plugin with the mod loader's symtest.exe (if found), then copies the mod (mod\) and the
-# freshly built plugin into mods_upload\eras_ui_improvements, the folder the in-game Mods menu lists local mods from.
+# freshly built plugin into mods_upload\eras_ui_enhancements, the folder the in-game Mods menu lists local mods from.
 # The dk2ml loader itself (dk2ml.dll + dbghelp.dll, 1.0 or newer) comes from the mod loader repo.
-# Also removes the dev install of Equipment Picker (this mod's old name), and warns about HUD Support Gear (its hud.xml
+# Also removes the dev installs under this mod's old names (Equipment Picker, Era's UI Improvements: two copies would
+# both load), and warns about HUD Support Gear (its hud.xml
 # adds the same tooltip items).
 # Uninstall: .\install.ps1 -Uninstall
 param(
@@ -12,17 +13,17 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:LOCALAPPDATA 'KillHouseGames\DoorKickers2'
-$modDir = Join-Path $root 'mods_upload\eras_ui_improvements'
+$modDir = Join-Path $root 'mods_upload\eras_ui_enhancements'
 
 if (Get-Process DoorKickers2 -ErrorAction SilentlyContinue) { throw 'Door Kickers 2 is running; close it first (the plugin DLL is locked)' }
 
 if ($Uninstall) {
     if (Test-Path $modDir) { Remove-Item $modDir -Recurse -Force }
-    Write-Host "Era's UI Improvements removed."
+    Write-Host "era's UI Enhancements removed."
     return
 }
 
-$plugin = Join-Path $PSScriptRoot 'build\dk2_eras_ui_improvements.dll'
+$plugin = Join-Path $PSScriptRoot 'build\dk2_eras_ui_enhancements.dll'
 if (-not (Test-Path $plugin)) { throw 'Build first: .\build.ps1' }
 
 # the dry run: its init against the real PDB, nothing hooked (exit 0 = clean; 100 = a call the loader would refuse)
@@ -34,10 +35,13 @@ if (Test-Path $SymTest) {
     Write-Warning "symtest.exe not found ($SymTest): skipping the dry run"
 }
 
-$old = Join-Path $root 'mods_upload\equipment_picker'
-if (Test-Path $old) {
-    Remove-Item $old -Recurse -Force
-    Write-Host "Removed the old Equipment Picker dev install ($old)."
+$olds = @{ 'mods_upload\equipment_picker' = 'Equipment Picker'; 'mods_upload\eras_ui_improvements' = "Era's UI Improvements" }
+foreach ($dir in $olds.Keys) {
+    $old = Join-Path $root $dir
+    if (Test-Path $old) {
+        Remove-Item $old -Recurse -Force
+        Write-Host "Removed the old $($olds[$dir]) dev install ($old)."
+    }
 }
 foreach ($dir in 'mods_upload\hud_support_gear', 'mods_upload\hud_support_gear_deluke') {
     $p = Join-Path $root $dir
@@ -52,4 +56,4 @@ New-Item -ItemType Directory -Force (Join-Path $modDir 'native') | Out-Null
 Copy-Item (Join-Path $PSScriptRoot 'mod\*') $modDir -Recurse -Force
 Copy-Item $plugin (Join-Path $modDir 'native') -Force
 
-Write-Host "Installed to $modDir. Enable `"Era's UI Improvements`" in the in-game Mods menu (needs the dk2ml loader)."
+Write-Host "Installed to $modDir. Enable `"era's UI Enhancements`" in the in-game Mods menu (needs the dk2ml loader)."

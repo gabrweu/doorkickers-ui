@@ -278,7 +278,7 @@ void Save()
         game::api->Log("loadouts: couldn't write %ls", path.c_str());
         return;
     }
-    fprintf(f, "; Era's UI Improvements: saved loadout profiles. [squad|name] = an operator's own, [team:squad] = the squad's.\n");
+    fprintf(f, "; era's UI Enhancements: saved loadout profiles. [squad|name] = an operator's own, [team:squad] = the squad's.\n");
     for (const auto& [key, set] : g_sets) {
         bool any = !set.locked.empty();
         for (const Profile& p : set.profiles)

@@ -1,4 +1,4 @@
-# Builds the plugin (build\dk2_eras_ui_improvements.dll) in Release with MSVC x64.
+# Builds the plugin (build\dk2_eras_ui_enhancements.dll) in Release with MSVC x64.
 # -SymTest then dry-runs its init against the game's PDB with the mod loader's symtest.exe (build the loader first);
 # it must exit 0 ("plugin init returned 0" and no PROBLEM lines; 100 means a call the loader would refuse).
 param(
@@ -20,7 +20,7 @@ $env:PATH = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer;$env:PAT
 
 cmd /c "`"$vcvars`" >nul && cmake -S `"$src`" -B `"$build`" -G Ninja -DCMAKE_BUILD_TYPE=$Config && cmake --build `"$build`""
 if ($LASTEXITCODE -ne 0) { throw "build failed ($LASTEXITCODE)" }
-$dll = Join-Path $build 'dk2_eras_ui_improvements.dll'
+$dll = Join-Path $build 'dk2_eras_ui_enhancements.dll'
 $dll
 
 if ($SymTest) {

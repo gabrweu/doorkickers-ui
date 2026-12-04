@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(dk2_eras_ui_improvements VERSION 1.0.0 LANGUAGES CXX)
+project(dk2_eras_ui_enhancements VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,7 +11,7 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
 endif()
 
 # A dk2ml (Door Kickers 2 Native Mod Loader) plugin. The loader's public headers are in dk2ml/ (see dk2ml/README.md).
-add_library(dk2_eras_ui_improvements SHARED
+add_library(dk2_eras_ui_enhancements SHARED
     src/plugin.cpp
     src/core/game.cpp
     src/core/gui.cpp
@@ -32,5 +32,5 @@ add_library(dk2_eras_ui_improvements SHARED
     src/hud/hudtip.cpp
     src/hud/wheel.cpp)
 # local includes are relative to src/ ("core/game.h")
-target_include_directories(dk2_eras_ui_improvements PRIVATE src dk2ml)
-target_compile_definitions(dk2_eras_ui_improvements PRIVATE UNICODE _UNICODE PLUGIN_VERSION="${PROJECT_VERSION}") # the manifest
+target_include_directories(dk2_eras_ui_enhancements PRIVATE src dk2ml)
+target_compile_definitions(dk2_eras_ui_enhancements PRIVATE UNICODE _UNICODE PLUGIN_VERSION="${PROJECT_VERSION}") # the manifest

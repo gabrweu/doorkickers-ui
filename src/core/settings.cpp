@@ -1,5 +1,5 @@
 // Settings: one switch per feature (plus a few choices), saved as key=value lines in settings.ini in dk2ml's config folder for this plugin
-// (%LOCALAPPDATA%\KillHouseGames\DoorKickers2\dk2ml\dk2_eras_ui_improvements\), which survives mod updates.
+// (%LOCALAPPDATA%\KillHouseGames\DoorKickers2\dk2ml\dk2_eras_ui_enhancements\), which survives mod updates.
 //
 // They're edited on this mod's page of the mod loader's Native mods screen (main menu > Native mods), registered with
 // DK2ML_API::AddOption like the Free Camera mod's options. The loader keeps a pointer to each value (a plain
@@ -106,7 +106,7 @@ void Save()
         game::api->Log("settings: couldn't write %ls", path.c_str());
         return;
     }
-    fprintf(f, "; Era's UI Improvements: 1 = on, 0 = off (also on the main menu's Native mods screen)\n");
+    fprintf(f, "; era's UI Enhancements: 1 = on, 0 = off (also on the main menu's Native mods screen)\n");
     for (const Switch& s : g_switches)
         fprintf(f, "%s=%d\n", s.key, s.flag->load() ? 1 : 0);
     for (const Choice& c : g_choices)

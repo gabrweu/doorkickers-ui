@@ -1,4 +1,4 @@
-// Era's UI Improvements, for the trooper Customization screen:
+// era's UI Enhancements, for the trooper Customization screen:
 //   - the equipment list as a dense, grouped icon grid (grid.cpp, entries.cpp)
 //   - inventory slots the trooper has nothing for hidden (slots.cpp), and the Concealment bar for classes without
 //     concealment (concealment.cpp)
@@ -32,7 +32,7 @@
 
 // The loader reads this from the DLL without running it. It gives the name on the Native mods screen and in the
 // Workshop prompt, and the plugin API version this needs.
-DK2ML_PLUGIN_MANIFEST(1,"Era's UI Improvements", PLUGIN_VERSION, "Era", "", 114);
+DK2ML_PLUGIN_MANIFEST(1,"era's UI Enhancements", PLUGIN_VERSION, "Era", "", 114);
 
 namespace {
 

@@ -1,5 +1,5 @@
 // Per-feature on/off switches, saved in dk2ml's config folder, shown as checkboxes on this mod's page of the mod
-// loader's Native mods screen (main menu > Native mods > Era's UI Improvements > SETTINGS).
+// loader's Native mods screen (main menu > Native mods > era's UI Enhancements > SETTINGS).
 #pragma once
 
 #include <atomic>
