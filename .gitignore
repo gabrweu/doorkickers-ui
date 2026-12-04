@@ -67,3 +67,8 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Claude Code
+CLAUDE.md
+CLAUDE.local.md
+.claude/
