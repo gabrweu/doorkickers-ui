@@ -1,0 +1,52 @@
+<!--
+Trooper Toolbox slot frames: TT paints its main page's slot frames into its background texture, so the slots moved
+over from TT's second page have none. With the plugin's "Trooper Toolbox: all slots on one page" merge, ttframes.cpp
+gives every slot a frame of its own, as a child of the slot, drawn over TT's background, so a hidden slot takes our
+frame with it.
+
+The frame templates are cloned once per slot and their bars stretched to the slot's box. All StaticImages, so they
+never take the cursor from the slot. Without Trooper Toolbox or the plugin, everything here stays hidden.
+
+The empty box: while the plugin hides a slot the trooper has nothing for (merged or not), a clone sits in the frame
+TT baked into its background there, stretched to the slot's box: a faint copy of the stock slot fill, so the frame
+reads as an unused slot. TT's background is translucent over a blurred backdrop, so nothing opaque could hide the
+frame instead. Make it stronger or fainter with the colour's alpha.
+-->
+<GUIItems>
+	<StaticImage name="#dk2ml_tt_empty" align="r" hidden="true">
+		<RenderObject2D texture="data/textures/gui/customization/small_button_nobar_normal.tga" color="ffffff80"/>
+	</StaticImage>
+
+	<StaticImage name="#dk2ml_tt_frame" hidden="true">
+		<RenderObject2D texture="data/textures/gui/square.tga" sizeX="16" sizeY="16" color="00000000"/>
+		<StaticImage name="#dk2ml_tt_frame_t">
+			<RenderObject2D texture="data/textures/gui/square.tga" sizeX="16" sizeY="4" color="f0e3cc"/>
+		</StaticImage>
+		<StaticImage name="#dk2ml_tt_frame_b">
+			<RenderObject2D texture="data/textures/gui/square.tga" sizeX="16" sizeY="4" color="f0e3cc"/>
+		</StaticImage>
+		<StaticImage name="#dk2ml_tt_frame_l">
+			<RenderObject2D texture="data/textures/gui/square.tga" sizeX="4" sizeY="16" color="f0e3cc"/>
+		</StaticImage>
+		<StaticImage name="#dk2ml_tt_frame_r">
+			<RenderObject2D texture="data/textures/gui/square.tga" sizeX="4" sizeY="16" color="f0e3cc"/>
+		</StaticImage>
+	</StaticImage>
+
+	<!-- for the Armor box, which sits on the figure's cream plate carrier -->
+	<StaticImage name="#dk2ml_tt_frame_dark" hidden="true">
+		<RenderObject2D texture="data/textures/gui/square.tga" sizeX="16" sizeY="16" color="00000000"/>
+		<StaticImage name="#dk2ml_tt_frame_t">
+			<RenderObject2D texture="data/textures/gui/square.tga" sizeX="16" sizeY="4" color="211e1d"/>
+		</StaticImage>
+		<StaticImage name="#dk2ml_tt_frame_b">
+			<RenderObject2D texture="data/textures/gui/square.tga" sizeX="16" sizeY="4" color="211e1d"/>
+		</StaticImage>
+		<StaticImage name="#dk2ml_tt_frame_l">
+			<RenderObject2D texture="data/textures/gui/square.tga" sizeX="4" sizeY="16" color="211e1d"/>
+		</StaticImage>
+		<StaticImage name="#dk2ml_tt_frame_r">
+			<RenderObject2D texture="data/textures/gui/square.tga" sizeX="4" sizeY="16" color="211e1d"/>
+		</StaticImage>
+	</StaticImage>
+</GUIItems>
