@@ -1,0 +1,23 @@
+# The sources' style: run tools\format.ps1 (never on dk2ml\, the loader's headers).
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+FixNamespaceComments: true
+SortIncludes: Never
+ReflowComments: false
+BreakStringLiterals: false # decorated symbol names and log messages stay whole (searchable)
+AlignTrailingComments:
+  Kind: Always
+  OverEmptyLines: 0
+KeepEmptyLinesAtTheStartOfBlocks: false
+MaxEmptyLinesToKeep: 1
+InsertNewlineAtEOF: true
+LineEnding: LF

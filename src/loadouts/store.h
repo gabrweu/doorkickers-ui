@@ -11,8 +11,8 @@ namespace loadouts {
 
 constexpr int kCategories = 3; // GUNS, GEAR, LOOKS
 enum { kGuns, kGear, kLooks };
-constexpr int kAll = -1;       // every category, for Read / Write
-constexpr int kProfiles = 5;   // profiles per operator, and per squad
+constexpr int kAll = -1;     // every category, for Read / Write
+constexpr int kProfiles = 5; // profiles per operator, and per squad
 
 // A category's label ("GUNS", "GEAR", "LOOKS").
 const char* CategoryLabel(int category);
@@ -23,7 +23,7 @@ using Items = std::vector<std::pair<std::string, std::string>>;
 struct Profile {
     bool used = false; // saved at least once
     Items items;
-    std::string name;  // given by the player ("" = none), kept when the profile is saved over
+    std::string name; // given by the player ("" = none), kept when the profile is saved over
 };
 
 // An operator's profiles, or a squad's (team profiles).
@@ -34,8 +34,9 @@ struct Set {
 
 // Reads loadouts.ini. Call once after game::Resolve: it also looks up which slots each category holds (logged).
 void Load();
-// Rewrites loadouts.ini.
-void Save();
+// Rewrites loadouts.ini (atomically: a failed write leaves the old file). False if it couldn't, or if the file was
+// there but unreadable at start (writing would lose what it holds).
+bool Save();
 // The operator's own profiles (created empty, not saved until something is), or null if the trooper can't be told
 // apart (no squad or no name).
 Set* For(const void* trooper);
@@ -80,7 +81,7 @@ std::string Summary(int category, const Items& items);
 struct Shown {
     std::string name;            // its shown name (ItemName)
     const char* image = nullptr; // its list icon (Equipment_Template::guiImage), null for a template that's gone
-    std::string attachments;     // what goes with it, shown names joined by ", " (scope / ammo / muzzle; a helmet's NVG)
+    std::string attachments; // what goes with it, shown names joined by ", " (scope / ammo / muzzle; a helmet's NVG)
 };
 // The category's saved main slots (attachments and NVG folded into their weapon / helmet), in slot order, leaving out
 // empty ones: GUNS primary, secondary, mounted gun; GEAR pouches, support gear; LOOKS helmet, armor, Custom1-9.

@@ -11,10 +11,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <iterator>
 #include <string>
 
 #include "campaigns/cards.h"
+#include "core/files.h"
 #include "core/game.h"
 #include "equipment/grid.h"
 #include "loadouts/panel.h"
@@ -28,8 +28,8 @@ Settings g_settings;
 namespace {
 
 struct Switch {
-    const char* key;     // in settings.ini
-    const char* label;   // on the Native mods page
+    const char* key;   // in settings.ini
+    const char* label; // on the Native mods page
     const char* tooltip;
     std::atomic<bool>* flag;
     void (*apply)(bool on); // optional: what to do right away (the other flags are checked where they're used)
@@ -43,25 +43,29 @@ Switch g_switches[] = {
     {"sort_by_name", "Sort guns (by caliber, then name)",
      "In the equipment grid, list guns by caliber (smallest first), then alphabetically. Other gear keeps the game's order, as it does with this off.",
      &g_settings.sortByName, nullptr}, // read when a list is built
-    {"hide_empty_slots", "Hide empty inventory slots", "Hide slots the trooper has nothing for, including Trooper Toolbox slots.",
-     &g_settings.emptySlots, Slots_SetEnabled},
+    {"hide_empty_slots", "Hide empty inventory slots",
+     "Hide slots the trooper has nothing for, including Trooper Toolbox slots.", &g_settings.emptySlots,
+     Slots_SetEnabled},
     {"hide_concealment", "Hide concealment for operators who can't conceal",
      "Hide the Concealment bar in the equipment stats for classes without concealment (everyone but the CIA's undercover and black ops), where it always reads OVERT.",
      &g_settings.hideConcealment, Concealment_SetEnabled},
-    {"esc_closes_lists", "Esc closes open lists first", "Esc / Back close an open equipment list before leaving the Customization screen.",
-     &g_settings.backKey, nullptr},
-    {"portrait_picker", "Portrait picker and fixed portrait arrows", "The grid button on the trooper's portrait, and PREV/NEXT arrows that don't get stuck.",
-     &g_settings.portraits, Picker_SetEnabled},
-    {"squad_usage", "Mark gear used by squadmates", "Dim items someone else in the squad has equipped; hovering one shows who.",
-     &g_settings.squadUsage, nullptr}, // read when a list is built
+    {"esc_closes_lists", "Esc closes open lists first",
+     "Esc / Back close an open equipment list before leaving the Customization screen.", &g_settings.backKey, nullptr},
+    {"portrait_picker", "Portrait picker and fixed portrait arrows",
+     "The grid button on the trooper's portrait, and PREV/NEXT arrows that don't get stuck.", &g_settings.portraits,
+     Picker_SetEnabled},
+    {"squad_usage", "Mark gear used by squadmates",
+     "Dim items someone else in the squad has equipped; hovering one shows who.", &g_settings.squadUsage,
+     nullptr}, // read when a list is built
     {"tt_main_page", "Trooper Toolbox: all slots on one page",
-     "Move the slots from Trooper Toolbox's second page (Custom 7-9, Support Gear 2/3) onto its main page, and remove its More Gear and Cosmetics button. Its credits move behind a CREDITS button, and its background is redrawn so hidden slots leave no empty frame.",
+     "Move the slots from Trooper Toolbox's second page (Custom 7-9, Support Gear 2/3) onto its main page, and remove its More Gear and Cosmetics button. Its credits move behind a CREDITS button.",
      &g_settings.ttMerge, TtMerge_SetEnabled},
     {"loadout_tabs", "Loadouts panel (yours and your squad's)",
      "A panel left of the Customization screen with saved loadouts, each holding everything (guns, gear, helmet/armor, cosmetics): five per operator, and five team loadouts per squad that every squadmate can load.",
      &g_settings.loadoutTabs, Loadouts_SetEnabled},
-    {"tooltip_gear", "Breaching gear in the trooper tooltip", "Show lockpicks, crowbars and halligans (Support Gear 2/3) when hovering a trooper.",
-     &g_settings.tooltip, nullptr},
+    {"tooltip_gear", "Breaching gear in the trooper tooltip",
+     "Show lockpicks, crowbars and halligans (Support Gear 2/3) when hovering a trooper.", &g_settings.tooltip,
+     nullptr},
     {"one_page_wheel", "Action wheel: all actions on one page",
      "Right-clicking an operator shows the target's actions (doors, windows, enemies, hostages) on an outer ring around the path actions (reload, sprint, grenades, go-codes), instead of two pages with a button between them.",
      &g_settings.wheel, nullptr}, // read when the wheel opens
@@ -101,17 +105,13 @@ void Save()
     std::wstring path = Path();
     if (path.empty())
         return;
-    FILE* f = _wfopen(path.c_str(), L"w");
-    if (!f) {
-        game::api->Log("settings: couldn't write %ls", path.c_str());
-        return;
-    }
-    fprintf(f, "; era's UI Enhancements: 1 = on, 0 = off (also on the main menu's Native mods screen)\n");
+    std::string text = "; era's UI Enhancements: 1 = on, 0 = off (also on the main menu's Native mods screen)\n";
     for (const Switch& s : g_switches)
-        fprintf(f, "%s=%d\n", s.key, s.flag->load() ? 1 : 0);
+        text += std::string(s.key) + "=" + (s.flag->load() ? "1" : "0") + "\n";
     for (const Choice& c : g_choices)
-        fprintf(f, "%s=%d\n", c.key, c.setting->load());
-    fclose(f);
+        text += std::string(c.key) + "=" + std::to_string(c.setting->load()) + "\n";
+    if (!files::WriteAtomic(path, text))
+        game::api->Log("settings: couldn't write %ls", path.c_str());
 }
 
 void Set(Switch& s, bool on)

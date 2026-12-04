@@ -57,10 +57,13 @@ constexpr const char* kOuter = "#dk2ml_wm_outer";
 constexpr const char* kBadge = "#dk2ml_wm_badge";
 constexpr const char* kInner = "#dk2ml_wm_inner";
 constexpr const char* kStockRing = "#menu_ring"; // the stock ring's left half; its mirrored right half is unnamed
-constexpr float kBadgeX = 40, kBadgeY = 40; // top right of the 120 px button (its count is bottom right)
-constexpr float kInnerRadius = 187; // the game's: #menu_ring's width (256) x 0.73, if no button tells us
-constexpr float kButton = 120;      // the action buttons' size, which also sets the game's spacing (step = 120 / radius)
-constexpr float kRingGap = 128;     // outer radius = inner + a button + a little
+constexpr float kBadgeX = 40, kBadgeY = 40;      // top right of the 120 px button (its count is bottom right)
+constexpr float kInnerRadius = 187;              // the game's: #menu_ring's width (256) x 0.73, if no button tells us
+constexpr float kButton = 120;     // the action buttons' size, which also sets the game's spacing (step = 120 / radius)
+constexpr float kRingGap = 128;    // outer radius = inner + a button + a little
+constexpr float kScreenMargin = 8; // the merged wheel's outer buttons stay this far inside the screen
+constexpr int64_t kMaxEventType = 31; // sanity bounds on what ClickOf reads: GUI::Item has 14 event types,
+constexpr int kMaxClickActions = 16;  // and the button template 2 click actions
 constexpr float kPi = 3.14159265f;
 
 struct Vec {
@@ -95,12 +98,12 @@ void* g_outer = nullptr;
 void* g_badge = nullptr; // the template
 bool g_loggedNoBadge = false;
 void* g_inner = nullptr;
-bool g_ringsPlaced = false; // our rings moved into this GUI's #waypoint_menu, the stock ring's images found
+bool g_ringsPlaced = false;     // our rings moved into this GUI's #waypoint_menu, the stock ring's images found
 std::vector<void*> g_stockRing; // #menu_ring and its mirror (hidden while ours shows)
 bool g_loggedNoRing = false;
 bool g_loggedMissing = false;
 bool g_loggedMerge = false;
-bool g_building = false; // our own OpenWaypointMenu calls: the hook leaves them alone
+bool g_building = false;            // our own OpenWaypointMenu calls: the hook leaves them alone
 std::vector<void*> g_targetButtons; // the merged wheel's target-page buttons (only compared, never dereferenced)
 unsigned g_target = 0;              // the target id their page was built with
 
@@ -113,7 +116,8 @@ void* Menu()
 // The static unsigned the open stored its target id in (the menu's user data), or null.
 unsigned* TargetSlot(void* menu)
 {
-    return static_cast<unsigned*>(dk2ml::At<void*>(menu, game::GUI_Item_m_userData.Offset() + game::GUI_sUserData_ptr.Offset()));
+    return static_cast<unsigned*>(
+        dk2ml::At<void*>(menu, game::GUI_Item_m_userData.Offset() + game::GUI_sUserData_ptr.Offset()));
 }
 
 Vec Origin(void* item)
@@ -138,7 +142,8 @@ void Ready()
         g_badge = nullptr; // cloned with StaticImage::CloneInternal
     if ((!g_hold || !g_outer) && !g_loggedMissing) {
         game::api->Log("gui/action_wheel.xml: %s%s%s not found%s", g_hold ? "" : kHold, !g_hold && !g_outer ? ", " : "",
-                       g_outer ? "" : kOuter, g_hold ? "; the merged wheel has no outer ring backdrop" : "; the action wheel keeps its pages");
+                       g_outer ? "" : kOuter,
+                       g_hold ? "; the merged wheel has no outer ring backdrop" : "; the action wheel keeps its pages");
         g_loggedMissing = true;
     }
 }
@@ -161,18 +166,20 @@ bool IsEquipment(void* button, Vec origin)
 Click ClickOf(void* button)
 {
     int64_t click = game::EVENT_CLICK.Get();
-    if (!game::WheelButtonSlotsUsable() || click < 0 || click > 31)
+    if (!game::WheelButtonSlotsUsable() || click < 0 || click > kMaxEventType)
         return {};
-    uint8_t* actions = &dk2ml::At<uint8_t>(button, game::GUI_Item_m_eventProperties.Offset() +
-                                                       static_cast<int32_t>(click * game::sizeof_ItemEventProperties.Get()) +
-                                                       game::ItemEventProperties_actions.Offset());
+    uint8_t* actions =
+        &dk2ml::At<uint8_t>(button, game::GUI_Item_m_eventProperties.Offset() +
+                                        static_cast<int32_t>(click * game::sizeof_ItemEventProperties.Get()) +
+                                        game::ItemEventProperties_actions.Offset());
     auto** list = static_cast<void**>(dk2ml::At<void*>(actions, game::List_ActionPtr_m_list.Offset()));
     int count = dk2ml::At<int>(actions, game::List_ActionPtr_m_elements.Offset());
-    if (!list || count <= 0 || count > 16) // the template has 2 click actions
+    if (!list || count <= 0 || count > kMaxClickActions)
         return {};
     int32_t params = game::GUI_sAction_eventParams.Offset();
     for (int i = 0; i < count; i++)
-        if (void* action = list[i]; action && dk2ml::At<int>(action, game::GUI_sAction_eventId.Offset()) == game::GUI_GAME_WAYPOINT_CLICKED.Get())
+        if (void* action = list[i]; action && dk2ml::At<int>(action, game::GUI_sAction_eventId.Offset()) ==
+                                                  game::GUI_GAME_WAYPOINT_CLICKED.Get())
             return {true, dk2ml::At<int>(action, params + game::GUI_sEventParams_iParam1.Offset()),
                     dk2ml::At<int>(action, params + game::GUI_sEventParams_iParam2.Offset())};
     return {};
@@ -191,8 +198,8 @@ int HideRepeats(void* menuParent, std::vector<Kept*>& top)
     int hidden = 0;
     for (Kept* k : top) {
         bool repeat = k->click.known && std::any_of(inner.begin(), inner.end(), [k](const Click& c) {
-            return c.type == k->click.type && c.slot == k->click.slot;
-        });
+                          return c.type == k->click.type && c.slot == k->click.slot;
+                      });
         if (repeat) {
             gui::ShowIf(k->item, false);
             hidden++;
@@ -226,13 +233,20 @@ float Delta(float angle, float centre)
     return d;
 }
 
+// Puts an arc's buttons in the order the game had them: by their angle around `centre`.
+void SortByAngle(std::vector<Kept*>& arc, float centre)
+{
+    std::sort(arc.begin(), arc.end(), [centre](const Kept* a, const Kept* b) {
+        return Delta(std::atan2(a->origin.y, a->origin.x), centre) <
+               Delta(std::atan2(b->origin.y, b->origin.x), centre);
+    });
+}
+
 // Lays an arc out the game's way at `radius`: buttons a button's width apart, centred on `centre`, in the order the
 // game had them.
 void Arc(std::vector<Kept*>& arc, float centre, float radius)
 {
-    std::sort(arc.begin(), arc.end(), [centre](const Kept* a, const Kept* b) {
-        return Delta(std::atan2(a->origin.y, a->origin.x), centre) < Delta(std::atan2(b->origin.y, b->origin.x), centre);
-    });
+    SortByAngle(arc, centre);
     float step = kButton / radius;
     float start = centre + step / 2 - static_cast<float>(arc.size()) * step / 2;
     for (size_t i = 0; i < arc.size(); i++) {
@@ -260,17 +274,16 @@ void AddBadge(void* button)
 {
     if (!g_badge) {
         if (!g_loggedNoBadge) {
-            game::api->Log("action wheel: no %s (gui/action_wheel.xml or StaticImage::CloneInternal missing): no door badges", kBadge);
+            game::api->Log(
+                "action wheel: no %s (gui/action_wheel.xml or StaticImage::CloneInternal missing): no door badges",
+                kBadge);
             g_loggedNoBadge = true;
         }
         return;
     }
-    void* clone = game::GUI_StaticImage_CloneInternal(g_badge);
+    void* clone = gui::CloneStaticImage(g_badge, button, nullptr);
     if (!clone)
         return;
-    game::GUI_Item_UpdatePointerReferences(clone, clone, game::GuiRoot());
-    game::GUI_Item_SetName(clone, nullptr);
-    gui::AddChild(button, clone);
     gui::SetOrigin(clone, kBadgeX, kBadgeY);
     gui::ShowIf(clone, true);
 }
@@ -282,9 +295,7 @@ void AddBadge(void* button)
 int PairedArc(std::vector<Kept*>& arc, std::vector<Twin>& twins, float radius)
 {
     const float centre = 3 * kPi / 2;
-    std::sort(arc.begin(), arc.end(), [centre](const Kept* a, const Kept* b) {
-        return Delta(std::atan2(a->origin.y, a->origin.x), centre) < Delta(std::atan2(b->origin.y, b->origin.x), centre);
-    });
+    SortByAngle(arc, centre);
     std::vector<float> angle(arc.size(), 0);
     std::vector<bool> twinned(arc.size(), false);
     int paired = 0;
@@ -327,7 +338,8 @@ int PairedArc(std::vector<Kept*>& arc, std::vector<Twin>& twins, float radius)
 
 unsigned TextureOf(void* staticImage)
 {
-    return dk2ml::At<unsigned>(staticImage, game::GUI_StaticImage_m_renderObject.Offset() + game::RenderObject2D_texture.Offset());
+    return dk2ml::At<unsigned>(staticImage,
+                               game::GUI_StaticImage_m_renderObject.Offset() + game::RenderObject2D_texture.Offset());
 }
 
 // Once per GUI: finds the stock ring's images (#menu_ring and the StaticImage beside it with the same texture, its
@@ -353,24 +365,22 @@ void PlaceRings(void* menu)
                 g_stockRing.push_back(c); // #menu_ring itself too
     }
 
-    void* after = g_stockRing.empty() ? nullptr : g_stockRing.back(); // the last stock ring image, in drawing order
-    auto addRings = [menu] {
-        for (void* ring : {g_outer, g_inner})
-            if (ring)
-                gui::AddChild(menu, ring);
-    };
-    if (!after)
-        addRings();
-    for (void* c : children) {
-        if (c == g_outer || c == g_inner)
-            continue;
-        gui::AddChild(menu, c);
-        if (c == after)
-            addRings();
+    // before the child that follows the last stock ring image (drawing order), or first without the stock ring
+    void* anchor = children.empty() ? nullptr : children.front();
+    if (!g_stockRing.empty()) {
+        auto it = std::find(children.begin(), children.end(), g_stockRing.back());
+        anchor = nullptr; // the stock ring is last: our rings go at the end
+        for (++it; it < children.end(); ++it)
+            if (*it != g_outer && *it != g_inner) {
+                anchor = *it;
+                break;
+            }
     }
+    gui::InsertBefore(menu, anchor, {g_outer, g_inner});
     if ((!g_inner || g_stockRing.empty()) && !g_loggedNoRing) {
-        game::api->Log("action wheel: %s; the stock inner ring stays", !g_inner ? "no #dk2ml_wm_inner (gui/action_wheel.xml)"
-                                                                              : "the stock ring's images (#menu_ring) not found");
+        game::api->Log("action wheel: %s; the stock inner ring stays",
+                       !g_inner ? "no #dk2ml_wm_inner (gui/action_wheel.xml)"
+                                : "the stock ring's images (#menu_ring) not found");
         g_loggedNoRing = true;
     }
 }
@@ -399,7 +409,8 @@ void KeepOnScreen(void* menu, float reach)
     void* manager = *game::g_pGUIManager;
     if (!manager || dk2ml::At<int>(menu, game::GUI_Item_m_alignFlags.Offset()) != 0)
         return;
-    float w = static_cast<float>(game::GUIManager_m_width(manager)), h = static_cast<float>(game::GUIManager_m_height(manager));
+    float w = static_cast<float>(game::GUIManager_m_width(manager)),
+          h = static_cast<float>(game::GUIManager_m_height(manager));
     Vec o = Origin(menu);
     float x = Clamp(o.x, w / 2 - reach), y = Clamp(o.y, h / 2 - reach);
     if (x != o.x || y != o.y)
@@ -408,9 +419,8 @@ void KeepOnScreen(void* menu, float reach)
 
 } // namespace
 
-void Wheel_OnOpened(const void* wp, int type)
+void Wheel_OnOpened(const void* wp)
 {
-    (void)type;
     if (g_building)
         return;
     g_targetButtons.clear();
@@ -424,7 +434,7 @@ void Wheel_OnOpened(const void* wp, int type)
         return;
     void* toPath = gui::Find(menu, kToPath);
     void* toTarget = gui::Find(menu, kToTarget);
-    bool targetPage = toPath && !gui::IsHidden(toPath);       // the path page is a click away
+    bool targetPage = toPath && !gui::IsHidden(toPath);                  // the path page is a click away
     bool pathPage = !targetPage && toTarget && !gui::IsHidden(toTarget); // the target page is
     void* menuParent = gui::Find(menu, kMenuParent);
     unsigned* slot = TargetSlot(menu);
@@ -453,8 +463,14 @@ void Wheel_OnOpened(const void* wp, int type)
         gui::AddChild(menuParent, k.item); // the hidden repeats too: the game deletes them on the next open
         g_targetButtons.push_back(k.item);
     }
-    if (top.empty() && bottom.empty())
-        return; // nothing on the target page after all: the path page as the game built it
+    if (top.empty() && bottom.empty()) {
+        // the target page only repeated the path page (eg. a downed human): the path page as the game built it, minus
+        // the "more" button, which would only rebuild this same page
+        gui::ShowIf(gui::Find(menu, kToPath), false);
+        gui::ShowIf(gui::Find(menu, kToTarget), false);
+        g_targetButtons.clear(); // all hidden: nothing to redirect
+        return;
+    }
     Arc(top, kPi / 2, outer);
     int paired = PairedArc(bottom, twins, outer);
     g_target = target;
@@ -462,11 +478,12 @@ void Wheel_OnOpened(const void* wp, int type)
     gui::ShowIf(gui::Find(menu, kToPath), false);
     gui::ShowIf(gui::Find(menu, kToTarget), false);
     gui::ShowIf(g_outer, true);
-    KeepOnScreen(menu, outer + kButton / 2 + 8);
+    KeepOnScreen(menu, outer + kButton / 2 + kScreenMargin);
     if (!g_loggedMerge) {
-        game::api->Log("action wheel: one page (%zu target actions on a ring of radius %.0f, %zu at the top, target %u; "
-                       "%d paired with their inner twin, %d repeats of path actions hidden)",
-                       kept.size(), outer, top.size(), target, paired, repeats);
+        game::api->Log(
+            "action wheel: one page (%zu target actions on a ring of radius %.0f, %zu at the top, target %u; "
+            "%d paired with their inner twin, %d repeats of path actions hidden)",
+            kept.size(), outer, top.size(), target, paired, repeats);
         g_loggedMerge = true;
     }
 }
@@ -489,6 +506,7 @@ void Wheel_OnGuiLoaded()
     g_hold = nullptr;
     g_outer = nullptr;
     g_inner = nullptr;
+    g_badge = nullptr;
     g_ringsPlaced = false;
     g_stockRing.clear();
     g_loggedMerge = false;

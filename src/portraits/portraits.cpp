@@ -7,6 +7,7 @@
 #include <unordered_set>
 
 #include "core/game.h"
+#include "core/text.h"
 #include "core/natural.h"
 
 namespace portraits {
@@ -33,15 +34,6 @@ bool LooksLikeTexturePath(const char* s, size_t capacity)
     return strchr(s, '.') != nullptr;
 }
 
-std::string Lower(const char* s)
-{
-    std::string r(s);
-    for (char& c : r)
-        if (c >= 'A' && c <= 'Z')
-            c = static_cast<char>(c - 'A' + 'a');
-    return r;
-}
-
 // Reads the library's portrait list, checking it looks like what we expect (the PDB has several ObjectLibrary
 // layouts; a wrong one must not crash the game).
 bool Pool(const char** data, int* count)
@@ -55,7 +47,8 @@ bool Pool(const char** data, int* count)
     *count = dk2ml::At<int>(list, game::List_HumanPortrait_m_elements.Offset());
     bool ok = *data && *count > 0 && *count <= kMaxPortraits;
     for (int i = 0; ok && i < *count; i++)
-        ok = LooksLikeTexturePath(*data + i * game::sizeof_sHumanPortrait.Get() + game::sHumanPortrait_tex.Offset(), PortraitTexCapacity());
+        ok = LooksLikeTexturePath(*data + i * game::sizeof_sHumanPortrait.Get() + game::sHumanPortrait_tex.Offset(),
+                                  PortraitTexCapacity());
     if (!ok && !loggedBad) {
         game::api->Log("portrait list doesn't look right (count %d), picker disabled", *count);
         loggedBad = true;
@@ -69,30 +62,13 @@ struct UnitInfo {
     std::string title;    // header: the localized name, upper case
 };
 
-const char* FileName(const char* path)
-{
-    const char* name = path;
-    for (const char* c = path; *c; c++)
-        if (*c == '/' || *c == '\\')
-            name = c + 1;
-    return name;
-}
-
 // File names in "natural" order (core/natural.h: ranger2 < ranger10). Equal names fall back to the full path so the
 // order is total.
 bool NaturalLess(const char* pathA, const char* pathB)
 {
-    if (int c = natural::Compare(FileName(pathA), FileName(pathB)))
+    if (int c = natural::Compare(text::FileName(pathA), text::FileName(pathB)))
         return c < 0;
     return _stricmp(pathA, pathB) < 0;
-}
-
-std::string Upper(std::string s)
-{
-    for (char& c : s)
-        if (c >= 'a' && c <= 'z')
-            c = static_cast<char>(c - 'a' + 'A');
-    return s;
 }
 
 // The unit a portrait's unit hash belongs to. The library only has the hash; ObjectLibrary::GetUnit matches units on
@@ -111,14 +87,16 @@ const UnitInfo& Unit(unsigned hash)
         dk2ml::At<unsigned>(key, game::StaticString48_m_hash.Offset()) = hash;
         if (const void* u = game::ObjectLibrary_GetUnit(library, key)) {
             info.known = true;
-            info.sortName = &dk2ml::At<char>(u, game::ArmyOrg_Unit_name.Offset() + game::StaticString48_m_szString.Offset());
+            info.sortName =
+                &dk2ml::At<char>(u, game::ArmyOrg_Unit_name.Offset() + game::StaticString48_m_szString.Offset());
             const char* title = info.sortName.c_str();
-            const char* nameUI = game::UnitNameUIOffset() >= 0 ? dk2ml::At<const char*>(u, game::UnitNameUIOffset()) : nullptr;
+            const char* nameUI =
+                game::UnitNameUIOffset() >= 0 ? dk2ml::At<const char*>(u, game::UnitNameUIOffset()) : nullptr;
             if (nameUI && nameUI[0]) {
                 const char* localized = game::Loca_GetTextForId(nameUI, true, false);
                 title = localized && localized[0] ? localized : nameUI;
             }
-            info.title = Upper(title);
+            info.title = text::Upper(title);
         }
     }
     return cache.emplace(hash, std::move(info)).first->second;
@@ -134,8 +112,10 @@ Filtered ForTrooper(const void* trooper, UnitFilter unit)
     if (!trooper || !Pool(&data, &count))
         return out;
 
-    unsigned unitHash = dk2ml::At<unsigned>(trooper, game::Roster_Trooper_unit.Offset() + game::StaticString48_m_hash.Offset());
-    unsigned classHash = dk2ml::At<unsigned>(trooper, game::Roster_Trooper_className.Offset() + game::StaticString48_m_hash.Offset());
+    unsigned unitHash =
+        dk2ml::At<unsigned>(trooper, game::Roster_Trooper_unit.Offset() + game::StaticString48_m_hash.Offset());
+    unsigned classHash =
+        dk2ml::At<unsigned>(trooper, game::Roster_Trooper_className.Offset() + game::StaticString48_m_hash.Offset());
 
     // stock rule (human_identities.xml): once any portrait names the trooper's class, only those are used for it
     bool classTagged = false;
@@ -158,13 +138,14 @@ Filtered ForTrooper(const void* trooper, UnitFilter unit)
         }
         int g = dk2ml::At<int>(p, game::sHumanPortrait_gender.Offset());
         const char* tex = p + game::sHumanPortrait_tex.Offset();
-        if (!seen.insert(Lower(tex)).second)
+        if (!seen.insert(text::Lower(tex)).second)
             continue;
         out.entries.push_back({p, tex, g, pu});
     }
 
     if (unit == UnitFilter::ThisUnit) {
-        std::sort(out.entries.begin(), out.entries.end(), [](const Entry& a, const Entry& b) { return NaturalLess(a.tex, b.tex); });
+        std::sort(out.entries.begin(), out.entries.end(),
+                  [](const Entry& a, const Entry& b) { return NaturalLess(a.tex, b.tex); });
         out.groups.push_back({std::string(), 0, out.entries.size()});
         return out;
     }
@@ -183,8 +164,8 @@ Filtered ForTrooper(const void* trooper, UnitFilter unit)
     });
     for (size_t i = 0; i < out.entries.size(); i++) {
         const UnitInfo& u = Unit(out.entries[i].unit);
-        bool sameGroup = !out.groups.empty() &&
-                         (u.known ? out.entries[i - 1].unit == out.entries[i].unit : !Unit(out.entries[i - 1].unit).known);
+        bool sameGroup = !out.groups.empty() && (u.known ? out.entries[i - 1].unit == out.entries[i].unit
+                                                         : !Unit(out.entries[i - 1].unit).known);
         if (sameGroup)
             out.groups.back().count++;
         else
@@ -200,7 +181,8 @@ const char* TrooperTex(const void* trooper)
 
 const char* TrooperName(const void* trooper)
 {
-    return &dk2ml::At<char>(trooper, game::Roster_Trooper_id.Offset() + game::sHumanId_name.Offset() + game::StaticString48_m_szString.Offset());
+    return &dk2ml::At<char>(trooper, game::Roster_Trooper_id.Offset() + game::sHumanId_name.Offset() +
+                                         game::StaticString48_m_szString.Offset());
 }
 
 namespace {
@@ -225,7 +207,8 @@ std::vector<RosterTrooper> ReadRoster()
         return out;
     }
     // Squad::roster is an inline Trooper array; the count must fit before the next field
-    int capacity = (game::Roster_Squad_diedInCampaign.Offset() - game::Roster_Squad_roster.Offset()) / static_cast<int>(game::sizeof_Roster_Trooper.Get());
+    int capacity = (game::Roster_Squad_diedInCampaign.Offset() - game::Roster_Squad_roster.Offset()) /
+                   static_cast<int>(game::sizeof_Roster_Trooper.Get());
     for (int s = 0; s < numSquads; s++) {
         const void* squad = squads[s];
         if (!squad)
@@ -257,7 +240,8 @@ std::vector<User> UsedInRoster(const void* trooper)
         if (r.trooper == trooper)
             continue;
         const char* tex = TrooperTex(r.trooper);
-        const char* squadName = &dk2ml::At<char>(r.squad, game::Roster_Squad_name.Offset() + game::StaticString32_m_szString.Offset());
+        const char* squadName =
+            &dk2ml::At<char>(r.squad, game::Roster_Squad_name.Offset() + game::StaticString32_m_szString.Offset());
         if (tex[0])
             out.push_back({tex, TrooperName(r.trooper), squadName, r.squad == ownSquad});
     }

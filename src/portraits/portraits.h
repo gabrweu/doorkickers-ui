@@ -13,7 +13,7 @@ struct Entry {
     const void* portrait; // sHumanPortrait in the library
     const char* tex;      // its texture path, eg. data/textures/portraits/ranger10.dds
     int gender;
-    unsigned unit;        // hash of the unit name (StaticString<48>::m_hash)
+    unsigned unit; // hash of the unit name (StaticString<48>::m_hash)
 };
 
 // A run of entries from the same unit. title is the unit's localized name (empty: no header).
@@ -35,8 +35,7 @@ struct Filtered {
 Filtered ForTrooper(const void* trooper, UnitFilter unit);
 
 // The same, keeping only the entries keep() accepts (group titles kept, empty groups dropped).
-template <typename Pred>
-Filtered Without(const Filtered& in, Pred keep)
+template <typename Pred> Filtered Without(const Filtered& in, Pred keep)
 {
     Filtered out;
     for (const Group& g : in.groups) {

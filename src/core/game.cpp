@@ -1,6 +1,7 @@
 #include "core/game.h"
 
 #include <cstring>
+#include <initializer_list>
 
 namespace game {
 
@@ -10,10 +11,10 @@ const DK2ML_API* api = nullptr;
 dk2ml::Fn<void(void*)> GUI_ItemList_Init{"?Init@ItemList@GUI@@QEAAXXZ"};
 // 1.12 and 1.14; 1.13 inlined them, into Deploy_Touch1Down and OnEvent (plugin.cpp hooks those instead)
 dk2ml::Fn<void(void*, const void*)> GameGUI_Customize_OnTrooperSelected{"GameGUI::Customize_OnTrooperSelected",
-                                                                         dk2ml::Optional};
+                                                                        dk2ml::Optional};
 dk2ml::Fn<bool(void*, unsigned, const void*)> GameGUI_Customize_OnEvent{"GameGUI::Customize_OnEvent", dk2ml::Optional};
 dk2ml::Fn<void(void*, const void*)> GameGUI_Deploy_Touch1Down{"?Deploy_Touch1Down@GameGUI@@AEAAXPEBVItem@GUI@@@Z",
-                                                               dk2ml::Optional};
+                                                              dk2ml::Optional};
 dk2ml::Fn<void(void*, unsigned, void*)> GameGUI_OnEvent{"?OnEvent@GameGUI@@EEAAXIPEAX@Z", dk2ml::Optional};
 // 1.13: what the inlined Customize_OnTrooperSelected calls (SaveAndRefresh)
 dk2ml::Fn<void(const void*, void*)> Customize_UpdatePortrait{"Customize_UpdatePortrait", dk2ml::Optional};
@@ -22,7 +23,7 @@ dk2ml::Fn<void(const void*, const void*, const void*, void*)> Customize_UpdateEq
     "Customize_UpdateEquipmentRelatedStats", dk2ml::Optional};
 dk2ml::Fn<void*(void*, const char*)> GUI_Item_FindChild{"?FindChild@Item@GUI@@QEAAPEAV12@PEBD@Z", dk2ml::Optional};
 dk2ml::Fn<bool(void*, unsigned, void*)> EventSystem_TriggerEvent{"?TriggerEvent@EventSystem@@QEAA_NIPEAX@Z",
-                                                                  dk2ml::Optional};
+                                                                 dk2ml::Optional};
 dk2ml::Global<void*> g_eventSystemGUI{"?g_eventSystemGUI@@3PEAVEventSystem@@EA", dk2ml::Optional};
 dk2ml::Field<bool> GUI_Item_m_hidden{"GUI::Item", "m_hidden", dk2ml::Optional};
 dk2ml::Enum GUI_CUSTOMIZE_SHOW_DEFAULT{"GUI::Events::eEventType", "GUI_CUSTOMIZE_SHOW_DEFAULT", dk2ml::Optional};
@@ -37,27 +38,33 @@ dk2ml::Fn<void(void*, const char*)> GUI_Item_SetName{"GUI::Item::SetName"};
 dk2ml::Fn<void*(const void*)> GUI_Button_CloneInternal{"GUI::Button::CloneInternal"};
 dk2ml::Fn<void(void*, void*, void*)> GUI_Button_UpdatePointerReferences{"GUI::Button::UpdatePointerReferences"};
 dk2ml::Fn<void*(const void*)> GUI_Item_CloneInternal{"?CloneInternal@Item@GUI@@UEBAPEAV12@XZ"};
-dk2ml::Fn<void(void*, void*, void*)> GUI_Item_UpdatePointerReferences{"?UpdatePointerReferences@Item@GUI@@UEAAXPEAV12@0@Z"};
-dk2ml::Fn<void(void*, const char*)> GUI_StaticImage_SetImageAndImplicitSize{"GUI::StaticImage::SetImageAndImplicitSize"};
+dk2ml::Fn<void(void*, void*, void*)> GUI_Item_UpdatePointerReferences{
+    "?UpdatePointerReferences@Item@GUI@@UEAAXPEAV12@0@Z"};
+dk2ml::Fn<void(void*, const char*)> GUI_StaticImage_SetImageAndImplicitSize{
+    "GUI::StaticImage::SetImageAndImplicitSize"};
 dk2ml::Fn<bool(void*, const char*)> GUI_StaticText_ChangeText{"?ChangeText@StaticText@GUI@@QEAA_NPEBD@Z"};
 // overloaded (also by HashedString); this one takes the template name
-dk2ml::Fn<const void*(const void*, const char*)> ObjectLibrary_GetEquipment{"?GetEquipment@ObjectLibrary@@QEBAPEBVEquipment_Template@@PEBD@Z"};
+dk2ml::Fn<const void*(const void*, const char*)> ObjectLibrary_GetEquipment{
+    "?GetEquipment@ObjectLibrary@@QEBAPEBVEquipment_Template@@PEBD@Z"};
 dk2ml::Fn<bool(const void*, const void*, const void*)> ObjectLibrary_IsEquipmentBoundTo{
     "?IsEquipmentBoundTo@ObjectLibrary@@QEBA_NAEBVHashedString@@AEBV?$StaticString@$0DA@@@@Z"};
 dk2ml::Fn<const char*(int)> Inventory_GetNameForEnum{"?GetNameForEnum@Inventory@@YAPEBDW4eType@1@@Z"};
 dk2ml::Fn<const char*(int)> EquipmentType_GetNameForEnum{"?GetNameForEnum@EquipmentType@@YAPEBDW4eType@1@@Z"};
 dk2ml::Fn<void(void*)> GameGUI_Deploy_Update{"GameGUI::Deploy_Update"};
 dk2ml::Fn<void()> Roster_Save{"Roster::Save"};
-dk2ml::Fn<const void*(const void*)> Roster_GetSquadForTrooper{"?GetSquadForTrooper@Roster@@YAPEBUSquad@1@PEBUTrooper@1@@Z"};
+dk2ml::Fn<const void*(const void*)> Roster_GetSquadForTrooper{
+    "?GetSquadForTrooper@Roster@@YAPEBUSquad@1@PEBUTrooper@1@@Z"};
 dk2ml::Fn<const void*(const void*, const void*)> ObjectLibrary_GetUnit{
     "?GetUnit@ObjectLibrary@@QEBAPEBUUnit@ArmyOrg@@AEBV?$StaticString@$0DA@@@@Z"};
 dk2ml::Fn<const char*(const char*, bool, bool)> Loca_GetTextForId{"?GetTextForId@Loca@@YAPEBDPEBD_N1@Z"};
 dk2ml::Fn<bool(const void*, const char*)> FileManagerImpl_FileExists{"?FileExists@FileManagerImpl@@UEBA_NPEBD@Z"};
 dk2ml::Fn<void*(const void*)> GUI_StaticImage_CloneInternal{"GUI::StaticImage::CloneInternal", dk2ml::Optional};
 // overloaded (also by index); this one takes the campaign's file name
-dk2ml::Fn<const void*(const char*)> CampaignManager_GetDef{"?GetDef@CampaignManager@@YAPEBUCampaignDef@@PEBD@Z", dk2ml::Optional};
+dk2ml::Fn<const void*(const char*)> CampaignManager_GetDef{"?GetDef@CampaignManager@@YAPEBUCampaignDef@@PEBD@Z",
+                                                           dk2ml::Optional};
 dk2ml::Fn<void(void*, int)> GUI_Editbox_SetState{"?SetState@Editbox@GUI@@QEAAXW4eEditboxState@12@@Z", dk2ml::Optional};
-dk2ml::Fn<void(void*, const char*, const char*)> GUI_Editbox_SetText_varg{"?SetText_varg@Editbox@GUI@@QEAAXPEBDZZ", dk2ml::Optional};
+dk2ml::Fn<void(void*, const char*, const char*)> GUI_Editbox_SetText_varg{"?SetText_varg@Editbox@GUI@@QEAAXPEBDZZ",
+                                                                          dk2ml::Optional};
 dk2ml::Field<int> GUI_Editbox_m_state{"GUI::Editbox", "m_state", dk2ml::Optional};
 dk2ml::Field<char*> GUI_Editbox_m_text{"GUI::Editbox", "m_text", dk2ml::Optional};
 dk2ml::Enum Editbox_STATE_FOCUSED{"GUI::Editbox::eEditboxState", "STATE_FOCUSED", dk2ml::Optional};
@@ -67,7 +74,8 @@ dk2ml::Fn<const void*(const void*, const void*, int)> Human_GetTemplateForUnitCl
 dk2ml::Field<float> Human_Template_concealment{"Human_Template", "concealment", dk2ml::Optional};
 dk2ml::Field<uint8_t> Human_Template_inventory{"Human_Template", "inventory", dk2ml::Optional};
 dk2ml::Fn<void(const void*, void*)> Inventory_MapRandomInventoryToSlots{
-    "?MapRandomInventoryToSlots@Inventory@@YAXAEBV?$List@V?$StaticString@$0DA@@@@@QEAV?$StaticString@$0DA@@@@Z", dk2ml::Optional};
+    "?MapRandomInventoryToSlots@Inventory@@YAXAEBV?$List@V?$StaticString@$0DA@@@@@QEAV?$StaticString@$0DA@@@@Z",
+    dk2ml::Optional};
 
 // the action wheel: optional, the rest of the plugin works without it
 dk2ml::Fn<void(void*, const void*, int)> GameGUI_OpenWaypointMenu{
@@ -111,8 +119,8 @@ dk2ml::Field<void*> GameGUI_m_pCustomizeSelection{"GameGUI", "m_pCustomizeSelect
 dk2ml::Field<uint8_t> GameGUI_m_deploySelection{"GameGUI", "m_deploySelection"};
 dk2ml::Field<uint8_t> GameGUI_sDeploySlot_roster{"GameGUI::sDeploySlot", "roster"};
 // optional: without it only the deploy slot's small portrait waits for the screen's next refresh
-dk2ml::Field<void*> GameGUI_sDeploySlot_roster_pTrooper{"GameGUI::sDeploySlot::<unnamed-tag>::<unnamed-type-roster>", "pTrooper",
-                                                       dk2ml::Optional};
+dk2ml::Field<void*> GameGUI_sDeploySlot_roster_pTrooper{"GameGUI::sDeploySlot::<unnamed-tag>::<unnamed-type-roster>",
+                                                        "pTrooper", dk2ml::Optional};
 dk2ml::Field<uint8_t> ObjectLibrary_m_equipmentTemplates{"ObjectLibrary", "m_equipmentTemplates"};
 dk2ml::Field<uint8_t> Roster_Trooper_unit{"Roster::Trooper", "unit"};
 dk2ml::Field<uint8_t> Roster_Trooper_className{"Roster::Trooper", "className"};
@@ -166,7 +174,6 @@ dk2ml::TypeSize sizeof_RenderObject2D{"RenderObject2D"};
 dk2ml::Field<void*> GUI_Checkbox_m_pButtons{"GUI::Checkbox", "m_pButtons"};
 dk2ml::Field<uint8_t> GUI_Button_m_renderObjects{"GUI::Button", "m_renderObjects"};
 
-
 dk2ml::Field<int> Equipment_Template_type{"Equipment_Template", "type"};
 dk2ml::Field<uint8_t> Equipment_Template_name{"Equipment_Template", "name"};
 dk2ml::Field<const char*> Equipment_Template_tooltip{"Equipment_Template", "tooltip"};
@@ -174,7 +181,8 @@ dk2ml::Field<const char*> Equipment_Template_guiImage{"Equipment_Template", "gui
 dk2ml::Field<uint8_t> Equipment_Template_category{"Equipment_Template", "category"};
 dk2ml::Field<const char*> Equipment_Template_inventoryBinding{"Equipment_Template", "inventoryBinding"};
 // optional: without it, squadmates with a suppressed weapon just don't count for the unsuppressed one
-dk2ml::Field<const char*> EqpFirearm_Template_suppressedSwitch{"EqpFirearm_Template", "suppressedSwitch", dk2ml::Optional};
+dk2ml::Field<const char*> EqpFirearm_Template_suppressedSwitch{"EqpFirearm_Template", "suppressedSwitch",
+                                                               dk2ml::Optional};
 // optional (1.14+): without it, the grid shows suppressed variants with their gun picture
 dk2ml::Field<const char*> EqpFirearm_Template_suppressedImg{"EqpFirearm_Template", "suppressedImg", dk2ml::Optional};
 // optional: without it, SMGs stay in RIFLES
@@ -214,13 +222,29 @@ dk2ml::Enum EquipmentType_EMPTY{"EquipmentType::eType", "EMPTY"};
 dk2ml::Enum Inventory_NUM_VALUES{"Inventory::eType", "NUM_VALUES"};
 dk2ml::Enum Inventory_UTILITY_POUCH1{"Inventory::eType", "UTILITY_POUCH1"};
 dk2ml::Enum Inventory_SUPPORT_GEAR3{"Inventory::eType", "SUPPORT_GEAR3"};
-dk2ml::Enum Inventory_GameManaged[kGameManagedSlots] = {
-    {"Inventory::eType", "PRIMARY_WEAPON_SCOPE"},   {"Inventory::eType", "PRIMARY_WEAPON_AMMO"},
-    {"Inventory::eType", "PRIMARY_WEAPON_MUZZLE"},  {"Inventory::eType", "SECONDARY_WEAPON_SCOPE"},
-    {"Inventory::eType", "SECONDARY_WEAPON_AMMO"},  {"Inventory::eType", "SECONDARY_WEAPON_MUZZLE"},
-    {"Inventory::eType", "HELMET_NVG"}};
+dk2ml::Enum Inventory_GameManaged[kGameManagedSlots] = {{"Inventory::eType", "PRIMARY_WEAPON_SCOPE"},
+                                                        {"Inventory::eType", "PRIMARY_WEAPON_AMMO"},
+                                                        {"Inventory::eType", "PRIMARY_WEAPON_MUZZLE"},
+                                                        {"Inventory::eType", "SECONDARY_WEAPON_SCOPE"},
+                                                        {"Inventory::eType", "SECONDARY_WEAPON_AMMO"},
+                                                        {"Inventory::eType", "SECONDARY_WEAPON_MUZZLE"},
+                                                        {"Inventory::eType", "HELMET_NVG"}};
 
 namespace {
+
+// Whether every binding a feature needs resolved. If not, logs "<off>: a name it needs is missing" (null: quiet;
+// ResolveAll has logged which).
+bool AllResolved(std::initializer_list<const dk2ml::Binding*> needed, const char* off)
+{
+    for (const dk2ml::Binding* b : needed)
+        if (!b->Resolved()) {
+            if (off)
+                api->Log("%s: a name it needs is missing (listed above)", off);
+            return false;
+        }
+    return true;
+}
+
 bool g_unitNameUIUsable = true;
 bool g_suppressedSwitchUsable = true;
 bool g_suppressedImgUsable = true;
@@ -231,19 +255,18 @@ bool g_paramsUsable = false;
 // pointer, or a val that overlaps the 32-char name, means the wrong one was picked.
 bool CheckParams()
 {
-    const dk2ml::Binding* needed[] = {&ModifiableParamsList_params, &List_sValue_m_list, &List_sValue_m_elements,
-                                      &sizeof_sValue, &sValue_name, &sValue_val};
-    for (const dk2ml::Binding* b : needed)
-        if (!b->Resolved()) {
-            api->Log("misfiled-rifle regrouping off: a name it needs is missing (listed above)");
-            return false;
-        }
-    int32_t params = ModifiableParamsList_params.Offset(), list = List_sValue_m_list.Offset(), val = sValue_val.Offset();
+    if (!AllResolved({&ModifiableParamsList_params, &List_sValue_m_list, &List_sValue_m_elements, &sizeof_sValue,
+                      &sValue_name, &sValue_val},
+                     "misfiled-rifle regrouping off"))
+        return false;
+    int32_t params = ModifiableParamsList_params.Offset(), list = List_sValue_m_list.Offset(),
+            val = sValue_val.Offset();
     uint32_t size = sizeof_sValue.Get();
-    if (params % 8 != 0 || params >= 32 || list % 8 != 0 || List_sValue_m_elements.Offset() < 0 || sValue_name.Offset() != 0 ||
-        val < 32 || static_cast<uint32_t>(val) + 4 > size) {
-        api->Log("misfiled-rifle regrouping off: ModifiableParamsList layout looks wrong (params=%d list=%d,%d sValue size=%u val=%d)",
-                 params, list, List_sValue_m_elements.Offset(), size, val);
+    if (params % 8 != 0 || params >= 32 || list % 8 != 0 || List_sValue_m_elements.Offset() < 0 ||
+        sValue_name.Offset() != 0 || val < 32 || static_cast<uint32_t>(val) + 4 > size) {
+        api->Log(
+            "misfiled-rifle regrouping off: ModifiableParamsList layout looks wrong (params=%d list=%d,%d sValue size=%u val=%d)",
+            params, list, List_sValue_m_elements.Offset(), size, val);
         return false;
     }
     return true;
@@ -257,15 +280,11 @@ bool g_wheelButtonSlotsUsable = false;
 // an event-properties entry too small for its action list, mean the wrong one was picked.
 bool CheckWheelButtonSlots()
 {
-    const dk2ml::Binding* needed[] = {&GUI_Item_m_eventProperties, &sizeof_ItemEventProperties, &ItemEventProperties_actions,
-                                      &List_ActionPtr_m_list, &List_ActionPtr_m_elements, &GUI_sAction_eventId,
-                                      &GUI_sAction_eventParams, &GUI_sEventParams_iParam1, &GUI_sEventParams_iParam2,
-                                      &EVENT_CLICK};
-    for (const dk2ml::Binding* b : needed)
-        if (!b->Resolved()) {
-            api->Log("action wheel: an item's two buttons aren't paired, repeated actions stay (a name it needs is missing, listed above)");
-            return false;
-        }
+    if (!AllResolved({&GUI_Item_m_eventProperties, &sizeof_ItemEventProperties, &ItemEventProperties_actions,
+                      &List_ActionPtr_m_list, &List_ActionPtr_m_elements, &GUI_sAction_eventId,
+                      &GUI_sAction_eventParams, &GUI_sEventParams_iParam1, &GUI_sEventParams_iParam2, &EVENT_CLICK},
+                     "action wheel: twin buttons not paired, repeated actions stay"))
+        return false;
     int32_t props = GUI_Item_m_eventProperties.Offset(), actions = ItemEventProperties_actions.Offset(),
             list = List_ActionPtr_m_list.Offset(), elements = List_ActionPtr_m_elements.Offset();
     int32_t param1 = GUI_sEventParams_iParam1.Offset(), param2 = GUI_sEventParams_iParam2.Offset();
@@ -285,20 +304,16 @@ bool CheckWheelButtonSlots()
 // at 4, m_userData at 556), so misaligned pointer fields mean the wrong one was picked.
 bool CheckWheel()
 {
-    const dk2ml::Binding* needed[] = {&GameGUI_OpenWaypointMenu, &GameGUI_WaypointMenu_OnEvent, &GameGUI_m_pWaypointMenu,
-                                      &GUI_Item_m_userData, &GUI_sUserData_ptr, &GUI_sEventParams_owner,
-                                      &GUIManager_m_width, &GUIManager_m_height, &OPEN_WAYPOINTS_TARGETED,
-                                      &OPEN_WAYPOINTS_PATH, &GUI_GAME_WAYPOINT_CLICKED};
-    for (const dk2ml::Binding* b : needed)
-        if (!b->Resolved()) {
-            api->Log("one-page action wheel off: a name it needs is missing (listed above)");
-            return false;
-        }
+    if (!AllResolved({&GameGUI_OpenWaypointMenu, &GameGUI_WaypointMenu_OnEvent, &GameGUI_m_pWaypointMenu,
+                      &GUI_Item_m_userData, &GUI_sUserData_ptr, &GUI_sEventParams_owner, &GUIManager_m_width,
+                      &GUIManager_m_height, &OPEN_WAYPOINTS_TARGETED, &OPEN_WAYPOINTS_PATH, &GUI_GAME_WAYPOINT_CLICKED},
+                     "one-page action wheel off"))
+        return false;
     int32_t menu = GameGUI_m_pWaypointMenu.Offset(), userData = GUI_Item_m_userData.Offset();
     if (menu % 8 != 0 || userData % 8 != 0 || userData <= 0 || GUI_sUserData_ptr.Offset() != 0 ||
         GUI_sEventParams_owner.Offset() != 0) {
-        api->Log("one-page action wheel off: layout looks wrong (m_pWaypointMenu=%d m_userData=%d ptr=%d owner=%d)", menu,
-                 userData, GUI_sUserData_ptr.Offset(), GUI_sEventParams_owner.Offset());
+        api->Log("one-page action wheel off: layout looks wrong (m_pWaypointMenu=%d m_userData=%d ptr=%d owner=%d)",
+                 menu, userData, GUI_sUserData_ptr.Offset(), GUI_sEventParams_owner.Offset());
         return false;
     }
     return true;
@@ -307,13 +322,10 @@ bool CheckWheel()
 // The Editbox names, and its layout: the text pointer must be 8-aligned and after the Item base (m_state).
 bool CheckEditbox()
 {
-    const dk2ml::Binding* needed[] = {&GUI_Editbox_SetState, &GUI_Editbox_SetText_varg, &GUI_Editbox_m_state,
-                                      &GUI_Editbox_m_text, &Editbox_STATE_FOCUSED, &Editbox_STATE_UNFOCUSED};
-    for (const dk2ml::Binding* b : needed)
-        if (!b->Resolved()) {
-            api->Log("renaming loadouts off: a name it needs is missing (listed above)");
-            return false;
-        }
+    if (!AllResolved({&GUI_Editbox_SetState, &GUI_Editbox_SetText_varg, &GUI_Editbox_m_state, &GUI_Editbox_m_text,
+                      &Editbox_STATE_FOCUSED, &Editbox_STATE_UNFOCUSED},
+                     "renaming loadouts off"))
+        return false;
     int32_t state = GUI_Editbox_m_state.Offset(), text = GUI_Editbox_m_text.Offset();
     if (text % 8 != 0 || state < 0 || text <= state) {
         api->Log("renaming loadouts off: GUI::Editbox layout looks wrong (m_state=%d m_text=%d)", state, text);
@@ -326,27 +338,24 @@ bool CheckEditbox()
 // pointer field or a squadName that doesn't fit in the entry means the wrong one was picked.
 bool CheckCampaignCards()
 {
-    const dk2ml::Binding* needed[] = {&GUI_StaticImage_CloneInternal, &CampaignManager_GetDef,
-                                      &g_campaignHistory, &List_CampaignHistory_m_size, &List_CampaignHistory_m_list,
-                                      &List_CampaignHistory_m_elements, &sizeof_CampaignHistory, &CampaignHistory_fileName,
-                                      &CampaignHistory_squadName, &CampaignDef_medalImage};
-    for (const dk2ml::Binding* b : needed)
-        if (!b->Resolved()) {
-            api->Log("campaign cards off: a name they need is missing (listed above)");
-            return false;
-        }
+    if (!AllResolved({&GUI_StaticImage_CloneInternal, &CampaignManager_GetDef, &g_campaignHistory,
+                      &List_CampaignHistory_m_size, &List_CampaignHistory_m_list, &List_CampaignHistory_m_elements,
+                      &sizeof_CampaignHistory, &CampaignHistory_fileName, &CampaignHistory_squadName,
+                      &CampaignDef_medalImage},
+                     "campaign cards off"))
+        return false;
     int32_t list = List_CampaignHistory_m_list.Offset(), elements = List_CampaignHistory_m_elements.Offset(),
             squad = CampaignHistory_squadName.Offset();
     uint32_t size = sizeof_CampaignHistory.Get();
     if (list % 8 != 0 || elements < 0 || CampaignHistory_fileName.Offset() != 0 || squad < 128 ||
         static_cast<uint32_t>(squad) + 32 > size || CampaignDef_medalImage.Offset() < 0) {
-        api->Log("campaign cards off: layout looks wrong (history list=%d,%d entry size=%u squadName=%d)", list, elements,
-                 size, squad);
+        api->Log("campaign cards off: layout looks wrong (history list=%d,%d entry size=%u squadName=%d)", list,
+                 elements, size, squad);
         return false;
     }
     return true;
 }
-}
+} // namespace
 
 bool CampaignCardsUsable()
 {
@@ -402,10 +411,7 @@ int32_t CaliberInfoOffset()
     return g_caliberInfoUsable ? EqpFirearm_Template_szCaliberInfo.Offset() : -1;
 }
 
-bool ParamsUsable()
-{
-    return g_paramsUsable;
-}
+constexpr int kMaxParams = 256; // a firearm has ~20; more means we're not looking at the list
 
 float ModifiableParam(const void* tmpl, const char* name, float fallback)
 {
@@ -414,7 +420,7 @@ float ModifiableParam(const void* tmpl, const char* name, float fallback)
     const uint8_t* list = static_cast<const uint8_t*>(tmpl) + ModifiableParamsList_params.Offset();
     const uint8_t* values = dk2ml::At<const uint8_t*>(list, List_sValue_m_list.Offset());
     int count = dk2ml::At<int>(list, List_sValue_m_elements.Offset());
-    if (!values || count <= 0 || count > 256) // a firearm has ~20; more means we're not looking at the list
+    if (!values || count <= 0 || count > kMaxParams)
         return fallback;
     uint32_t stride = sizeof_sValue.Get();
     for (int i = 0; i < count; i++) {
@@ -436,6 +442,8 @@ unsigned Hash(const char* s)
     return h;
 }
 
+constexpr size_t kHashedStringMax = 64; // room for the HashedString BoundToTrooper builds (16 bytes in 114)
+
 bool BoundToTrooper(const void* library, const void* tmpl, const void* trooper)
 {
     const void* name = &dk2ml::At<char>(tmpl, Equipment_Template_name.Offset());
@@ -443,24 +451,24 @@ bool BoundToTrooper(const void* library, const void* tmpl, const void* trooper)
     const void* unit = &dk2ml::At<char>(trooper, Roster_Trooper_unit.Offset());
     if (ObjectLibrary_IsEquipmentBoundTo(library, name, cls) || ObjectLibrary_IsEquipmentBoundTo(library, name, unit))
         return true;
-    // a HashedString with only the type name's hash, as the game builds it
-    char typeKey[64] = {};
-    dk2ml::At<unsigned>(typeKey, HashedString_m_hash.Offset()) = Hash(EquipmentType_GetNameForEnum(dk2ml::At<int>(tmpl, Equipment_Template_type.Offset())));
-    return ObjectLibrary_IsEquipmentBoundTo(library, typeKey, cls) || ObjectLibrary_IsEquipmentBoundTo(library, typeKey, unit);
+    // a HashedString with only the type name's hash, as the game builds it (its hash and string pointer are all it has)
+    char typeKey[kHashedStringMax] = {};
+    if (HashedString_m_hash.Offset() < 0 || HashedString_m_hash.Offset() + sizeof(unsigned) > sizeof(typeKey))
+        return false; // a layout we don't know: no binds by type
+    dk2ml::At<unsigned>(typeKey, HashedString_m_hash.Offset()) =
+        Hash(EquipmentType_GetNameForEnum(dk2ml::At<int>(tmpl, Equipment_Template_type.Offset())));
+    return ObjectLibrary_IsEquipmentBoundTo(library, typeKey, cls) ||
+           ObjectLibrary_IsEquipmentBoundTo(library, typeKey, unit);
 }
 
 bool InlinedCustomize()
 {
     if (GameGUI_Customize_OnTrooperSelected && GameGUI_Customize_OnEvent)
         return false;
-    const dk2ml::Binding* needed[] = {&GameGUI_Deploy_Touch1Down, &GameGUI_OnEvent, &Customize_UpdatePortrait,
-                                      &Customize_UpdateInventory, &Customize_UpdateEquipmentRelatedStats,
-                                      &GUI_Item_FindChild, &EventSystem_TriggerEvent, &g_eventSystemGUI,
-                                      &GUI_Item_m_hidden, &GUI_CUSTOMIZE_SHOW_DEFAULT};
-    for (const dk2ml::Binding* b : needed)
-        if (!b->Resolved())
-            return false;
-    return true;
+    return AllResolved({&GameGUI_Deploy_Touch1Down, &GameGUI_OnEvent, &Customize_UpdatePortrait,
+                        &Customize_UpdateInventory, &Customize_UpdateEquipmentRelatedStats, &GUI_Item_FindChild,
+                        &EventSystem_TriggerEvent, &g_eventSystemGUI, &GUI_Item_m_hidden, &GUI_CUSTOMIZE_SHOW_DEFAULT},
+                       nullptr);
 }
 
 namespace {
@@ -494,7 +502,9 @@ void SaveAndRefresh(void* trooper)
     else
         RefreshCustomize(gameGUI, trooper);
     if (GameGUI_sDeploySlot_roster_pTrooper.Offset() >= 0) {
-        void*& slotTrooper = dk2ml::At<void*>(gameGUI, GameGUI_m_deploySelection.Offset() + GameGUI_sDeploySlot_roster.Offset() + GameGUI_sDeploySlot_roster_pTrooper.Offset());
+        void*& slotTrooper =
+            dk2ml::At<void*>(gameGUI, GameGUI_m_deploySelection.Offset() + GameGUI_sDeploySlot_roster.Offset() +
+                                          GameGUI_sDeploySlot_roster_pTrooper.Offset());
         void* saved = slotTrooper;
         slotTrooper = trooper;
         GameGUI_Deploy_Update(gameGUI);
@@ -502,33 +512,46 @@ void SaveAndRefresh(void* trooper)
     }
 }
 
+namespace {
+
+// EqpFirearm_Template's own fields start after its Equipment_Template base: szCaliberInfo, its first member, is at 264
+// in builds 112 and 114. A field before that, or a misaligned pointer, came from another of the PDB's layouts.
+constexpr int32_t kFirearmFieldsStart = 264;
+
+// The optional firearm fields (all pointers): each one that's missing or looks wrong is left unused.
+void CheckFirearmFields()
+{
+    int32_t suppressed = EqpFirearm_Template_suppressedSwitch.Offset();
+    if (suppressed % 8 != 0 || suppressed < kFirearmFieldsStart) { // -1 (missing) too: ResolveAll logged it
+        if (suppressed >= 0)
+            api->Log("EqpFirearm_Template::suppressedSwitch offset %d looks wrong, not used", suppressed);
+        g_suppressedSwitchUsable = false;
+    }
+    // suppressedImg (1.14) comes right after suppressedSwitch (+384 in build 114)
+    int32_t suppressedImg = EqpFirearm_Template_suppressedImg.Offset();
+    if (suppressedImg % 8 != 0 || suppressedImg < kFirearmFieldsStart) { // -1 (missing, as before 1.14) too
+        if (suppressedImg >= 0)
+            api->Log("EqpFirearm_Template::suppressedImg offset %d looks wrong, not used", suppressedImg);
+        g_suppressedImgUsable = false;
+    }
+    // szCaliberInfo comes before suppressedSwitch; without a usable suppressedSwitch to check it against, it isn't
+    // trusted either
+    int32_t caliber = EqpFirearm_Template_szCaliberInfo.Offset();
+    if (caliber % 8 != 0 || caliber < kFirearmFieldsStart || !g_suppressedSwitchUsable || caliber >= suppressed) {
+        if (caliber >= 0)
+            api->Log("EqpFirearm_Template::szCaliberInfo offset %d looks wrong, not used", caliber);
+        g_caliberInfoUsable = false;
+    }
+}
+
+} // namespace
+
 bool Resolve()
 {
     if (!dk2ml::ResolveAll(api))
         return false;
 
-    int32_t suppressed = EqpFirearm_Template_suppressedSwitch.Offset();
-    if (suppressed % 8 != 0 || suppressed < 264) { // -1 (missing) too: ResolveAll logged it
-        if (suppressed >= 0)
-            api->Log("EqpFirearm_Template::suppressedSwitch offset %d looks wrong, not used", suppressed);
-        g_suppressedSwitchUsable = false;
-    }
-    // suppressedImg (1.14) comes right after suppressedSwitch (+384 in build 114); a pointer field, after the
-    // Equipment_Template base
-    int32_t suppressedImg = EqpFirearm_Template_suppressedImg.Offset();
-    if (suppressedImg % 8 != 0 || suppressedImg < 264) { // -1 (missing, as before 1.14) too
-        if (suppressedImg >= 0)
-            api->Log("EqpFirearm_Template::suppressedImg offset %d looks wrong, not used", suppressedImg);
-        g_suppressedImgUsable = false;
-    }
-    // szCaliberInfo is EqpFirearm_Template's first member (+264 in builds 112 and 114, after the Equipment_Template base),
-    // before suppressedSwitch; without a usable suppressedSwitch to check it against, it isn't trusted either
-    int32_t caliber = EqpFirearm_Template_szCaliberInfo.Offset();
-    if (caliber % 8 != 0 || caliber < 264 || !g_suppressedSwitchUsable || caliber >= suppressed) {
-        if (caliber >= 0)
-            api->Log("EqpFirearm_Template::szCaliberInfo offset %d looks wrong, not used", caliber);
-        g_caliberInfoUsable = false;
-    }
+    CheckFirearmFields();
 
     // The PDB also holds a 32-bit layout of ArmyOrg::Unit (nameUI at 52 instead of 56); a pointer field that isn't
     // 8-aligned, or overlaps name, came from that one. Portrait headers then use the internal unit name instead.
@@ -543,7 +566,8 @@ bool Resolve()
     int32_t guiImage = Equipment_Template_guiImage.Offset(), category = Equipment_Template_category.Offset(),
             binding = Equipment_Template_inventoryBinding.Offset();
     if (guiImage % 8 != 0 || category % 8 != 0 || binding % 8 != 0) {
-        api->Log("Equipment_Template offsets look wrong (guiImage=%d category=%d inventoryBinding=%d)", guiImage, category, binding);
+        api->Log("Equipment_Template offsets look wrong (guiImage=%d category=%d inventoryBinding=%d)", guiImage,
+                 category, binding);
         return false;
     }
 
@@ -551,26 +575,32 @@ bool Resolve()
     // Roster::Trooper (inventory at 928/936 in unrelated types of the same name; 328 here).
     int32_t templates = ObjectLibrary_m_equipmentTemplates.Offset(), inventory = Roster_Trooper_inventory.Offset();
     int64_t slots = Inventory_NUM_VALUES.Get();
-    if (templates % 8 != 0 || templates < 100 || inventory % 4 != 0 || sizeof_StaticString48.Get() < 48 || slots <= 0 || slots > 64) {
-        api->Log("ObjectLibrary / Roster::Trooper offsets look wrong (equipmentTemplates=%d inventory=%d string size=%u)",
-                 templates, inventory, sizeof_StaticString48.Get());
+    if (templates % 8 != 0 || templates < 100 || inventory % 4 != 0 || sizeof_StaticString48.Get() < 48 || slots <= 0 ||
+        slots > 64) {
+        api->Log(
+            "ObjectLibrary / Roster::Trooper offsets look wrong (equipmentTemplates=%d inventory=%d string size=%u)",
+            templates, inventory, sizeof_StaticString48.Get());
         return false;
     }
 
-    api->Log("offsets (portraits): deploy pTrooper=%d+%d+%d humanPortraits=%d tex=%d+%d gender=%d portrait size=%u "
-             "squad count=%d roster=%d..%d trooper size=%u name=%d+%d unit name=%d nameUI=%d squad name=%d+%d squads list=%d,%d",
-             GameGUI_m_deploySelection.Offset(), GameGUI_sDeploySlot_roster.Offset(), GameGUI_sDeploySlot_roster_pTrooper.Offset(),
-             ObjectLibrary_m_humanPortraits.Offset(), Roster_Trooper_id.Offset(), sHumanId_tex.Offset(),
-             Roster_Trooper_id.Offset() + sHumanId_gender.Offset(), sizeof_sHumanPortrait.Get(), Roster_Squad_numInRoster.Offset(),
-             Roster_Squad_roster.Offset(), Roster_Squad_diedInCampaign.Offset(), sizeof_Roster_Trooper.Get(), sHumanId_name.Offset(),
-             StaticString48_m_szString.Offset(), ArmyOrg_Unit_name.Offset(), UnitNameUIOffset(), Roster_Squad_name.Offset(),
-             StaticString32_m_szString.Offset(), List_SquadPtr_m_list.Offset(), List_SquadPtr_m_elements.Offset());
-    api->Log("offsets: customizeSelection=%d equipmentTemplates=%d trooper unit/class/inventory=%d/%d/%d string size=%u "
-             "hash=%d eqp name/tooltip=%d/%d inventory slots=%lld text color=%d+%d Equipment_Client size=%u alignOffset=%d",
-             GameGUI_m_pCustomizeSelection.Offset(), templates, Roster_Trooper_unit.Offset(), Roster_Trooper_className.Offset(),
-             inventory, sizeof_StaticString48.Get(), StaticString48_m_hash.Offset(), Equipment_Template_name.Offset(),
-             Equipment_Template_tooltip.Offset(), slots, GUI_StaticText_m_textRenderObject.Offset(),
-             GUI_sTextRenderObject_color.Offset(), sizeof_Equipment_Client.Get(), GUI_Item_m_alignOffset.Offset());
+    api->Log(
+        "offsets (portraits): deploy pTrooper=%d+%d+%d humanPortraits=%d tex=%d+%d gender=%d portrait size=%u "
+        "squad count=%d roster=%d..%d trooper size=%u name=%d+%d unit name=%d nameUI=%d squad name=%d+%d squads list=%d,%d",
+        GameGUI_m_deploySelection.Offset(), GameGUI_sDeploySlot_roster.Offset(),
+        GameGUI_sDeploySlot_roster_pTrooper.Offset(), ObjectLibrary_m_humanPortraits.Offset(),
+        Roster_Trooper_id.Offset(), sHumanId_tex.Offset(), Roster_Trooper_id.Offset() + sHumanId_gender.Offset(),
+        sizeof_sHumanPortrait.Get(), Roster_Squad_numInRoster.Offset(), Roster_Squad_roster.Offset(),
+        Roster_Squad_diedInCampaign.Offset(), sizeof_Roster_Trooper.Get(), sHumanId_name.Offset(),
+        StaticString48_m_szString.Offset(), ArmyOrg_Unit_name.Offset(), UnitNameUIOffset(), Roster_Squad_name.Offset(),
+        StaticString32_m_szString.Offset(), List_SquadPtr_m_list.Offset(), List_SquadPtr_m_elements.Offset());
+    api->Log(
+        "offsets: customizeSelection=%d equipmentTemplates=%d trooper unit/class/inventory=%d/%d/%d string size=%u "
+        "hash=%d eqp name/tooltip=%d/%d inventory slots=%lld text color=%d+%d Equipment_Client size=%u alignOffset=%d",
+        GameGUI_m_pCustomizeSelection.Offset(), templates, Roster_Trooper_unit.Offset(),
+        Roster_Trooper_className.Offset(), inventory, sizeof_StaticString48.Get(), StaticString48_m_hash.Offset(),
+        Equipment_Template_name.Offset(), Equipment_Template_tooltip.Offset(), slots,
+        GUI_StaticText_m_textRenderObject.Offset(), GUI_sTextRenderObject_color.Offset(), sizeof_Equipment_Client.Get(),
+        GUI_Item_m_alignOffset.Offset());
     // The PDB holds several layouts of some types (eg. GUI::Item, GameGUI); log what was picked so a wrong one shows
     // up in dk2ml.log / the symtest dry-run.
     // (item lookups, the child list, actions and Callback wiring are the loader's GUI kit now)
@@ -578,24 +608,24 @@ bool Resolve()
              "eqp type=%d guiImage=%d category=%d binding=%d image render=%d scale/size/needsUpdate=%d/%d/%d",
              GameGUI_m_pCustomizationScreen.Offset(), GUI_Item_m_size.Offset(), GUI_Item_m_localOrigin.Offset(),
              GUI_Item_m_alignFlags.Offset(), GUI_Item_m_bStealFocus.Offset(), GUI_StaticText_m_text.Offset(),
-             Equipment_Template_type.Offset(),
-             guiImage, category, binding, GUI_StaticImage_m_renderObject.Offset(), RenderObject2D_scale.Offset(),
-             RenderObject2D_size.Offset(), RenderObject2D_bNeedsUpdate.Offset());
+             Equipment_Template_type.Offset(), guiImage, category, binding, GUI_StaticImage_m_renderObject.Offset(),
+             RenderObject2D_scale.Offset(), RenderObject2D_size.Offset(), RenderObject2D_bNeedsUpdate.Offset());
     g_campaignCardsUsable = CheckCampaignCards();
     g_editboxUsable = CheckEditbox();
     g_wheelUsable = CheckWheel();
-    api->Log("offsets (action wheel): m_pWaypointMenu=%d m_userData=%d+%d owner=%d gui size=%d,%d types=%lld/%lld clicked=%lld%s",
-             GameGUI_m_pWaypointMenu.Offset(), GUI_Item_m_userData.Offset(), GUI_sUserData_ptr.Offset(),
-             GUI_sEventParams_owner.Offset(), GUIManager_m_width.Offset(), GUIManager_m_height.Offset(),
-             OPEN_WAYPOINTS_TARGETED.Get(), OPEN_WAYPOINTS_PATH.Get(), GUI_GAME_WAYPOINT_CLICKED.Get(),
-             g_wheelUsable ? "" : " (off)");
+    api->Log(
+        "offsets (action wheel): m_pWaypointMenu=%d m_userData=%d+%d owner=%d gui size=%d,%d types=%lld/%lld clicked=%lld%s",
+        GameGUI_m_pWaypointMenu.Offset(), GUI_Item_m_userData.Offset(), GUI_sUserData_ptr.Offset(),
+        GUI_sEventParams_owner.Offset(), GUIManager_m_width.Offset(), GUIManager_m_height.Offset(),
+        OPEN_WAYPOINTS_TARGETED.Get(), OPEN_WAYPOINTS_PATH.Get(), GUI_GAME_WAYPOINT_CLICKED.Get(),
+        g_wheelUsable ? "" : " (off)");
     g_wheelButtonSlotsUsable = g_wheelUsable && CheckWheelButtonSlots();
     api->Log("offsets (action wheel buttons): eventProperties=%d stride=%u actions=%d list=%d,%d eventId=%d "
              "eventParams=%d iParam1=%d iParam2=%d%s",
-             GUI_Item_m_eventProperties.Offset(), sizeof_ItemEventProperties.Get(), ItemEventProperties_actions.Offset(),
-             List_ActionPtr_m_list.Offset(), List_ActionPtr_m_elements.Offset(), GUI_sAction_eventId.Offset(),
-             GUI_sAction_eventParams.Offset(), GUI_sEventParams_iParam1.Offset(), GUI_sEventParams_iParam2.Offset(),
-             g_wheelButtonSlotsUsable ? "" : " (off)");
+             GUI_Item_m_eventProperties.Offset(), sizeof_ItemEventProperties.Get(),
+             ItemEventProperties_actions.Offset(), List_ActionPtr_m_list.Offset(), List_ActionPtr_m_elements.Offset(),
+             GUI_sAction_eventId.Offset(), GUI_sAction_eventParams.Offset(), GUI_sEventParams_iParam1.Offset(),
+             GUI_sEventParams_iParam2.Offset(), g_wheelButtonSlotsUsable ? "" : " (off)");
     api->Log("offsets (action wheel rings): RenderObject2D::texture=%d", RenderObject2D_texture.Offset());
     api->Log("offsets (editbox): state=%d text=%d", GUI_Editbox_m_state.Offset(), GUI_Editbox_m_text.Offset());
     api->Log("offsets (concealment): Human_Template::concealment=%d%s", Human_Template_concealment.Offset(),
@@ -605,7 +635,8 @@ bool Resolve()
     api->Log("offsets (campaign cards): history list=%d,%d,%d entry size=%u fileName=%d squadName=%d medalImage=%d%s",
              List_CampaignHistory_m_size.Offset(), List_CampaignHistory_m_list.Offset(),
              List_CampaignHistory_m_elements.Offset(), sizeof_CampaignHistory.Get(), CampaignHistory_fileName.Offset(),
-             CampaignHistory_squadName.Offset(), CampaignDef_medalImage.Offset(), g_campaignCardsUsable ? "" : " (off)");
+             CampaignHistory_squadName.Offset(), CampaignDef_medalImage.Offset(),
+             g_campaignCardsUsable ? "" : " (off)");
     api->Log("offsets: checkbox buttons=%d button renderObjects=%d RenderObject2D size=%u suppressedSwitch=%d "
              "suppressedImg=%d caliberInfo=%d",
              GUI_Checkbox_m_pButtons.Offset(), GUI_Button_m_renderObjects.Offset(), sizeof_RenderObject2D.Get(),

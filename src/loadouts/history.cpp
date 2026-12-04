@@ -142,6 +142,12 @@ Undone Undo(void* trooper)
         out.restored += std::string(out.restored.empty() ? "" : "; ") + CategoryLabel(c) + " back to " +
                         (summary.empty() ? "nothing equipped" : summary);
     }
+    if (out.changed == 0 && out.locked > 0) {
+        h.steps.push_back(std::move(step)); // nothing undone: still there for after an unlock
+        out.blocked = true;
+        out.restored.clear();
+        return out;
+    }
     h.baseline = Current(trooper); // the undo itself isn't a step
     return out;
 }

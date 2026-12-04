@@ -13,11 +13,11 @@
 #include "loadouts/store.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <cstring>
 #include <iterator>
 #include <map>
 
+#include "core/files.h"
 #include "core/game.h"
 #include "portraits/portraits.h"
 
@@ -32,29 +32,42 @@ constexpr const char* kInventoryType = "Inventory::eType";
 struct SlotDef {
     dk2ml::Enum value; // optional: a slot this build doesn't have is left out of its category
     int category;
-    int parent;        // index in g_slots of the slot it goes with (its weapon / helmet), or -1
+    int parent; // index in g_slots of the slot it goes with (its weapon / helmet), or -1
 };
 
 // Parents come before their attachments. The game's GUNS / GEAR / LOOKS split is ours: every slot that depends on
 // another (attachments and suppressed "_Sup" twins on their weapon, NVG on the helmet) is in its category.
+// the places in g_slots that other entries refer to (an attachment's parent, the rows' summaries)
+enum SlotIndex : int {
+    kPrimary = 0,
+    kSecondary = 4,
+    kPouch1 = 9,
+    kPouch2,
+    kSupport1,
+    kSupport2,
+    kSupport3,
+    kHelmet,
+    kArmor = 16,
+};
+
 SlotDef g_slots[] = {
-    {{kInventoryType, "PRIMARY_WEAPON", dk2ml::Optional}, kGuns, -1},            // 0
-    {{kInventoryType, "PRIMARY_WEAPON_SCOPE", dk2ml::Optional}, kGuns, 0},
-    {{kInventoryType, "PRIMARY_WEAPON_AMMO", dk2ml::Optional}, kGuns, 0},
-    {{kInventoryType, "PRIMARY_WEAPON_MUZZLE", dk2ml::Optional}, kGuns, 0},
-    {{kInventoryType, "SECONDARY_WEAPON", dk2ml::Optional}, kGuns, -1},          // 4
-    {{kInventoryType, "SECONDARY_WEAPON_SCOPE", dk2ml::Optional}, kGuns, 4},
-    {{kInventoryType, "SECONDARY_WEAPON_AMMO", dk2ml::Optional}, kGuns, 4},
-    {{kInventoryType, "SECONDARY_WEAPON_MUZZLE", dk2ml::Optional}, kGuns, 4},
+    {{kInventoryType, "PRIMARY_WEAPON", dk2ml::Optional}, kGuns, -1}, // kPrimary
+    {{kInventoryType, "PRIMARY_WEAPON_SCOPE", dk2ml::Optional}, kGuns, kPrimary},
+    {{kInventoryType, "PRIMARY_WEAPON_AMMO", dk2ml::Optional}, kGuns, kPrimary},
+    {{kInventoryType, "PRIMARY_WEAPON_MUZZLE", dk2ml::Optional}, kGuns, kPrimary},
+    {{kInventoryType, "SECONDARY_WEAPON", dk2ml::Optional}, kGuns, -1}, // kSecondary
+    {{kInventoryType, "SECONDARY_WEAPON_SCOPE", dk2ml::Optional}, kGuns, kSecondary},
+    {{kInventoryType, "SECONDARY_WEAPON_AMMO", dk2ml::Optional}, kGuns, kSecondary},
+    {{kInventoryType, "SECONDARY_WEAPON_MUZZLE", dk2ml::Optional}, kGuns, kSecondary},
     {{kInventoryType, "MOUNTED_GUN", dk2ml::Optional}, kGuns, -1},
-    {{kInventoryType, "UTILITY_POUCH1", dk2ml::Optional}, kGear, -1},            // 9
-    {{kInventoryType, "UTILITY_POUCH2", dk2ml::Optional}, kGear, -1},
-    {{kInventoryType, "SUPPORT_GEAR1", dk2ml::Optional}, kGear, -1},
-    {{kInventoryType, "SUPPORT_GEAR2", dk2ml::Optional}, kGear, -1},
-    {{kInventoryType, "SUPPORT_GEAR3", dk2ml::Optional}, kGear, -1},             // 13
-    {{kInventoryType, "HELMET", dk2ml::Optional}, kLooks, -1},                   // 14
-    {{kInventoryType, "HELMET_NVG", dk2ml::Optional}, kLooks, 14},
-    {{kInventoryType, "ARMOR", dk2ml::Optional}, kLooks, -1},                    // 16
+    {{kInventoryType, "UTILITY_POUCH1", dk2ml::Optional}, kGear, -1}, // kPouch1
+    {{kInventoryType, "UTILITY_POUCH2", dk2ml::Optional}, kGear, -1}, // kPouch2
+    {{kInventoryType, "SUPPORT_GEAR1", dk2ml::Optional}, kGear, -1},  // kSupport1
+    {{kInventoryType, "SUPPORT_GEAR2", dk2ml::Optional}, kGear, -1},  // kSupport2
+    {{kInventoryType, "SUPPORT_GEAR3", dk2ml::Optional}, kGear, -1},  // kSupport3
+    {{kInventoryType, "HELMET", dk2ml::Optional}, kLooks, -1},        // kHelmet
+    {{kInventoryType, "HELMET_NVG", dk2ml::Optional}, kLooks, kHelmet},
+    {{kInventoryType, "ARMOR", dk2ml::Optional}, kLooks, -1}, // kArmor
     {{kInventoryType, "CUSTOM1", dk2ml::Optional}, kLooks, -1},
     {{kInventoryType, "CUSTOM2", dk2ml::Optional}, kLooks, -1},
     {{kInventoryType, "CUSTOM3", dk2ml::Optional}, kLooks, -1},
@@ -67,23 +80,26 @@ SlotDef g_slots[] = {
 };
 constexpr int kSlotCount = static_cast<int>(std::size(g_slots));
 
-// what a summary names, per category (indices in g_slots), and how
+// what a summary names, per category (places in g_slots), and how
 struct SummaryDef {
     int slots[5];
     int count;
     const char* separator;
 };
 const SummaryDef kSummaries[kCategories] = {
-    {{0, 4}, 2, " / "},              // primary / secondary
-    {{9, 10, 11, 12, 13}, 5, ", "},  // pouches, support gear
-    {{16, 14}, 2, " / "},            // armor / helmet
+    {{kPrimary, kSecondary}, 2, " / "},
+    {{kPouch1, kPouch2, kSupport1, kSupport2, kSupport3}, 5, ", "},
+    {{kArmor, kHelmet}, 2, " / "},
 };
 
 constexpr const char* kTeamPrefix = "team:";
 constexpr const char* kProfileKey = "profile"; // a profile line's head: "profile3"
-constexpr const char* kNameKey = "~name";       // a profile line's name pair (slot names never start with ~)
+constexpr const char* kNameKey = "~name";      // a profile line's name pair (slot names never start with ~)
+
+const std::string kLockedKey = "locked="; // an operator's locked slots: "locked=PrimaryWeapon Helmet"
 
 std::map<std::string, Set> g_sets; // operators by OperatorKey(), squads by kTeamPrefix + squad name
+bool g_saveBlocked = false;        // loadouts.ini was there but couldn't be read: never write over it
 
 bool Usable(const SlotDef& s)
 {
@@ -99,7 +115,8 @@ const char* SlotName(const SlotDef& s)
 // the slot's StaticString<48> in Roster::Trooper::inventory
 const char* Equipped(const void* trooper, int64_t slot)
 {
-    return &dk2ml::At<char>(trooper, game::Roster_Trooper_inventory.Offset() + static_cast<int32_t>(slot * game::sizeof_StaticString48.Get()));
+    return &dk2ml::At<char>(trooper, game::Roster_Trooper_inventory.Offset() +
+                                         static_cast<int32_t>(slot * game::sizeof_StaticString48.Get()));
 }
 
 const char* SquadNameOf(const void* squad)
@@ -117,7 +134,8 @@ std::string OperatorKey(const void* trooper)
 
     // two troopers of the same name in the squad: told apart by their place in it (Squad::roster, an inline array)
     int count = dk2ml::At<int>(squad, game::Roster_Squad_numInRoster.Offset());
-    int capacity = (game::Roster_Squad_diedInCampaign.Offset() - game::Roster_Squad_roster.Offset()) / static_cast<int>(game::sizeof_Roster_Trooper.Get());
+    int capacity = (game::Roster_Squad_diedInCampaign.Offset() - game::Roster_Squad_roster.Offset()) /
+                   static_cast<int>(game::sizeof_Roster_Trooper.Get());
     if (count < 0 || count > capacity)
         return key;
     const char* roster = &dk2ml::At<char>(squad, game::Roster_Squad_roster.Offset());
@@ -231,14 +249,18 @@ void Load()
     }
 
     std::wstring path = Path();
-    FILE* f = path.empty() ? nullptr : _wfopen(path.c_str(), L"rb");
-    if (!f)
+    if (path.empty())
         return;
     std::string text;
-    char buf[4096];
-    for (size_t n; (n = fread(buf, 1, sizeof(buf), f)) > 0;)
-        text.append(buf, n);
-    fclose(f);
+    files::ReadResult read = files::Read(path, text);
+    if (read == files::ReadResult::Missing)
+        return;
+    if (read == files::ReadResult::Failed) {
+        // saving now would write only what's in memory over the operator's real file
+        game::api->Log("loadouts: couldn't read %ls; loadouts won't be saved this session", path.c_str());
+        g_saveBlocked = true;
+        return;
+    }
 
     Set* current = nullptr;
     size_t pos = 0;
@@ -252,9 +274,9 @@ void Load()
             continue;
         if (line[0] == '[' && line.back() == ']') {
             current = &g_sets[line.substr(1, line.size() - 2)];
-        } else if (current && line.compare(0, 7, "locked=") == 0) { // "locked=PrimaryWeapon Helmet"
+        } else if (current && line.compare(0, kLockedKey.size(), kLockedKey) == 0) { // "locked=PrimaryWeapon Helmet"
             current->locked.clear();
-            for (size_t start = 7; start < line.size();) {
+            for (size_t start = kLockedKey.size(); start < line.size();) {
                 size_t space = line.find(' ', start);
                 std::string slot = line.substr(start, space == std::string::npos ? std::string::npos : space - start);
                 if (!slot.empty())
@@ -268,43 +290,47 @@ void Load()
     game::api->Log("loadouts: %d operator(s) / squad(s) read", static_cast<int>(g_sets.size()));
 }
 
-void Save()
+bool Save()
 {
     std::wstring path = Path();
-    if (path.empty())
-        return;
-    FILE* f = _wfopen(path.c_str(), L"wb");
-    if (!f) {
-        game::api->Log("loadouts: couldn't write %ls", path.c_str());
-        return;
+    if (path.empty() || g_saveBlocked) {
+        game::api->Log("loadouts: not saved (%s)",
+                       path.empty() ? "no config folder" : "loadouts.ini couldn't be read at start");
+        return false;
     }
-    fprintf(f, "; era's UI Enhancements: saved loadout profiles. [squad|name] = an operator's own, [team:squad] = the squad's.\n");
+    std::string text =
+        "; era's UI Enhancements: saved loadout profiles. [squad|name] = an operator's own, [team:squad] = "
+        "the squad's.\n";
     for (const auto& [key, set] : g_sets) {
         bool any = !set.locked.empty();
         for (const Profile& p : set.profiles)
             any |= p.used || !p.name.empty();
         if (!any)
             continue;
-        fprintf(f, "[%s]\n", key.c_str());
+        text += "[" + key + "]\n";
         if (!set.locked.empty()) {
-            fprintf(f, "locked=");
+            text += kLockedKey;
             for (size_t k = 0; k < set.locked.size(); k++)
-                fprintf(f, "%s%s", k ? " " : "", set.locked[k].c_str());
-            fprintf(f, "\n");
+                text += (k ? " " : "") + set.locked[k];
+            text += "\n";
         }
         for (int i = 0; i < kProfiles; i++) {
             const Profile& p = set.profiles[i];
             if (!p.used && p.name.empty())
                 continue;
-            fprintf(f, "%s%d", kProfileKey, i + 1);
+            text += kProfileKey + std::to_string(i + 1);
             if (!p.name.empty())
-                fprintf(f, "\t%s=%s", kNameKey, p.name.c_str());
+                text += std::string("\t") + kNameKey + "=" + p.name;
             for (const auto& [slot, item] : p.items)
-                fprintf(f, "\t%s=%s", slot.c_str(), item.c_str());
-            fprintf(f, "\n");
+                text += "\t" + slot + "=" + item;
+            text += "\n";
         }
     }
-    fclose(f);
+    if (!files::WriteAtomic(path, text)) {
+        game::api->Log("loadouts: couldn't write %ls", path.c_str());
+        return false;
+    }
+    return true;
 }
 
 Set* For(const void* trooper)
@@ -362,7 +388,8 @@ Items StartingLoadout(const void* trooper)
     // StaticString<48>[NUM_VALUES], zeroed (every slot empty) as Human_Client::Init does
     size_t stride = static_cast<size_t>(game::sizeof_StaticString48.Get());
     std::vector<char> slots(static_cast<size_t>(game::Inventory_NUM_VALUES.Get()) * stride);
-    game::Inventory_MapRandomInventoryToSlots(&dk2ml::At<char>(tmpl, game::Human_Template_inventory.Offset()), slots.data());
+    game::Inventory_MapRandomInventoryToSlots(&dk2ml::At<char>(tmpl, game::Human_Template_inventory.Offset()),
+                                              slots.data());
 
     Items out;
     bool any = false;
@@ -387,8 +414,8 @@ WriteResult Write(void* trooper, int category, const Items& items)
     // what goes in each slot (null: not in the saved loadout, eg. a slot added to the game since; left alone)
     const std::string* wanted[kSlotCount] = {};
     bool skip[kSlotCount] = {};
-    bool locked[kSlotCount] = {};   // the slot's group is locked by the operator
-    bool lockHit[kSlotCount] = {};  // by group root: a locked group that would have changed
+    bool locked[kSlotCount] = {};  // the slot's group is locked by the operator
+    bool lockHit[kSlotCount] = {}; // by group root: a locked group that would have changed
     const Set* own = For(trooper);
     for (int i = 0; i < kSlotCount; i++) {
         const SlotDef& s = g_slots[i];
@@ -413,7 +440,8 @@ WriteResult Write(void* trooper, int category, const Items& items)
         if (g_slots[i].parent >= 0 && skip[g_slots[i].parent])
             skip[i] = true;
 
-    size_t capacity = static_cast<size_t>(game::StaticString48_m_hash.Offset() - game::StaticString48_m_szString.Offset());
+    size_t capacity =
+        static_cast<size_t>(game::StaticString48_m_hash.Offset() - game::StaticString48_m_szString.Offset());
     for (int i = 0; i < kSlotCount; i++) {
         if (!wanted[i] || skip[i])
             continue;

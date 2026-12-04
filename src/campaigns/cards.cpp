@@ -44,6 +44,7 @@ constexpr const char* kListText = "#dk2ml_cc_list_text";
 // CampaignHistory's char arrays (fileName[128], squadName[32])
 constexpr size_t kFileNameLen = 128;
 constexpr size_t kSquadNameLen = 32;
+constexpr int kMaxHistory = 100000; // more history entries than this: a list we misread
 
 // the stock card (campaign.xml), from the card item's center, +y up
 constexpr float kBandHalfW = 248;    // the bottom band with #type / #name: 496 wide
@@ -57,7 +58,8 @@ constexpr float kMedalW = 100; // medals are 128 x 32
 constexpr float kMedalH = 32;
 
 // the list
-constexpr float kBorder = 2;  // the orange frame (the list root) around the fill
+constexpr float kBorder = 2;       // the orange frame (the list root) around the fill
+constexpr float kMinListText = 30; // the squads list always has room for a line, even on a short card
 constexpr float kPad = 12;
 constexpr float kTitleH = 36; // title line + gap to the names
 
@@ -96,7 +98,7 @@ std::unordered_map<std::string, Done> ReadHistory()
     auto* entries = static_cast<const char*>(dk2ml::At<void*>(list, game::List_CampaignHistory_m_list.Offset()));
     if (n == 0)
         return done;
-    if (n < 0 || n > capacity || capacity > 100000 || !entries) {
+    if (n < 0 || n > capacity || capacity > kMaxHistory || !entries) {
         if (!g_loggedHistory)
             game::api->Log("campaign history looks wrong (%d of %d, list %p), no campaign cards", n, capacity, entries);
         g_loggedHistory = true;
@@ -121,11 +123,6 @@ std::unordered_map<std::string, Done> ReadHistory()
     return done;
 }
 
-int* Size(void* item)
-{
-    return &dk2ml::At<int>(item, game::GUI_Item_m_size.Offset()); // {x, y}
-}
-
 // a StaticImage's drawn size (texture size x scale)
 std::pair<float, float> Drawn(void* image)
 {
@@ -133,17 +130,6 @@ std::pair<float, float> Drawn(void* image)
     const float* size = &dk2ml::At<float>(render, game::RenderObject2D_size.Offset());
     const float* scale = &dk2ml::At<float>(render, game::RenderObject2D_scale.Offset());
     return {size[0] * scale[0], size[1] * scale[1]};
-}
-
-// what the game does for its own cloned list items: re-resolve action targets; then our name, so the card finds it
-void* Clone(void* tmpl, const char* name)
-{
-    void* clone = game::GUI_StaticImage_CloneInternal(tmpl);
-    if (!clone)
-        return nullptr;
-    game::GUI_Item_UpdatePointerReferences(clone, clone, game::GuiRoot());
-    game::GUI_Item_SetName(clone, name);
-    return clone;
 }
 
 // The badge: the medal (if the campaign has one) and "COMPLETED xN", its width fitted to them, right-aligned with the
@@ -165,13 +151,12 @@ float FillBadge(void* badge, const char* fileName, const Done& done, float cardH
 
     std::string s = done.runs > 1 ? "COMPLETED x" + std::to_string(done.runs) : "COMPLETED";
     gui::SetTextMeasured(text, s);
-    float textW = text ? static_cast<float>(Size(text)[0]) : 0; // no sizeX: ChangeText stored the width
+    float textW = static_cast<float>(gui::SizeX(text)); // no sizeX: ChangeText stored the width
 
     float h = Drawn(badge).second;
     float w = std::ceil(kBadgePadX + (showMedal ? medalW + kGap : 0) + textW + kBadgePadX);
     gui::StretchTo(badge, w, 0);
-    Size(badge)[0] = static_cast<int>(w);
-    Size(badge)[1] = static_cast<int>(h);
+    gui::SetSize(badge, static_cast<int>(w), static_cast<int>(h));
     if (showMedal)
         gui::SetOrigin(medal, -w / 2 + kBadgePadX + medalW / 2, 0);
     if (text)
@@ -209,11 +194,11 @@ void FillList(void* list, const Done& done, float bottom, float cardH)
     void* title = gui::Find(list, kListTitle);
     float textY = kBorder + kPad + kTitleH; // from the list's top
     float maxH = cardH / 2 - kBannerBottom - kGap - bottom;
-    float maxText = std::max(30.0f, maxH - textY - kPad - kBorder);
+    float maxText = std::max(kMinListText, maxH - textY - kPad - kBorder);
     float h = std::ceil(textY + SetLines(text, done.squads, maxText) + kPad + kBorder);
 
     gui::StretchTo(list, 0, h);
-    Size(list)[1] = static_cast<int>(h);
+    gui::SetSize(list, -1, static_cast<int>(h));
     gui::StretchTo(gui::Find(list, kListBg), 0, h - 2 * kBorder);
     if (title)
         gui::SetOrigin(title, 0, -(kBorder + kPad)); // align="t": from the top, re-placed for the new height
@@ -243,18 +228,14 @@ void Refresh()
             continue;
         }
         if (!badge) {
-            badge = Clone(g_badgeTemplate, kBadge);
+            badge = gui::CloneStaticImage(g_badgeTemplate, card, kBadge); // last: drawn on top of the card
             if (!badge)
                 continue;
-            gui::AddChild(card, badge); // last: drawn on top of the card
         }
         void* hover = gui::Find(card, kHover);
-        if (!list && hover && g_listTemplate) {
-            list = Clone(g_listTemplate, kSquads);
-            if (list)
-                gui::AddChild(hover, list);
-        }
-        float cardH = static_cast<float>(Size(card)[1]);
+        if (!list && hover && g_listTemplate)
+            list = gui::CloneStaticImage(g_listTemplate, hover, kSquads); // named, so the card finds it again
+        float cardH = static_cast<float>(gui::SizeY(card));
         float badgeTop = FillBadge(badge, name, it->second, cardH);
         gui::ShowIf(badge, true);
         if (list) {

@@ -41,7 +41,7 @@ struct Place {
 constexpr Place kPlaces[] = {
     {"Custom7", -593, 304, 0},       // eyepro: over the left shoulder, between Helmet and Custom3
     {"Custom9", -135, 304, 0},       // patch: over the right shoulder, between Custom2 and Custom4
-    {"Custom8", -135, -435, 0},       // gloves: under Custom6, on the pouch row
+    {"Custom8", -135, -435, 0},      // gloves: under Custom6, on the pouch row
     {"SupportGear2", -526, -435, 1}, // tools: after UtilityPouch2, on the pouch row (labels stay inside the window)
     {"SupportGear3", -329, -435, 1},
 };
@@ -73,21 +73,25 @@ struct Slot {
 
 Slot g_slots[kCount];
 void* g_inventory = nullptr; // #inventory_panel (the main page; TT shows it again when a list closes)
-void* g_panel = nullptr;   // #cosmetic_panel
+void* g_panel = nullptr;     // #cosmetic_panel
 void* g_reference = nullptr; // the main-page box the merged ones copy (Custom3)
-void* g_toggle = nullptr;  // #cosmetic_panel_toggle
-void* g_close = nullptr;   // #close_cosmetic_panel
-void* g_credits = nullptr; // our CREDITS button, moved into #inventory_panel
+void* g_toggle = nullptr;    // #cosmetic_panel_toggle
+void* g_close = nullptr;     // #close_cosmetic_panel
+void* g_credits = nullptr;   // our CREDITS button, moved into #inventory_panel
 bool g_merged = false;
-bool g_internal = false;   // our own Show/Hide calls
-bool g_reported = false;   // "not found" logged for this GUI
+bool g_internal = false; // our own Show/Hide calls
+bool g_reported = false; // "not found" logged for this GUI
+
+// RenderObject2D is 192 bytes in build 114; a size outside these bounds means another of the PDB's layouts
+constexpr uint32_t kMinRenderObject = 64;
+constexpr uint32_t kMaxRenderObject = 1024;
 
 bool OffsetsOk()
 {
     int32_t buttons = game::GUI_Checkbox_m_pButtons.Offset();
     uint32_t renderObjectSize = game::sizeof_RenderObject2D.Get();
-    return buttons > 0 && buttons % 8 == 0 && game::GUI_Button_m_renderObjects.Offset() > 0 && renderObjectSize >= 64 &&
-           renderObjectSize <= 1024;
+    return buttons > 0 && buttons % 8 == 0 && game::GUI_Button_m_renderObjects.Offset() > 0 &&
+           renderObjectSize >= kMinRenderObject && renderObjectSize <= kMaxRenderObject;
 }
 
 void SetShown(void* item, bool show)
@@ -101,7 +105,8 @@ void SetShown(void* item, bool show)
 float* Origin(void* item)
 {
     bool aligned = dk2ml::At<unsigned>(item, game::GUI_Item_m_alignFlags.Offset()) != 0;
-    return &dk2ml::At<float>(item, aligned ? game::GUI_Item_m_alignOffset.Offset() : game::GUI_Item_m_localOrigin.Offset());
+    return &dk2ml::At<float>(item,
+                             aligned ? game::GUI_Item_m_alignOffset.Offset() : game::GUI_Item_m_localOrigin.Offset());
 }
 
 int* Size(void* item)
@@ -116,7 +121,8 @@ void* Button(void* checkbox, int i)
 
 char* Render(void* button, int state)
 {
-    return &dk2ml::At<char>(button, game::GUI_Button_m_renderObjects.Offset() + state * static_cast<int32_t>(game::sizeof_RenderObject2D.Get()));
+    return &dk2ml::At<char>(button, game::GUI_Button_m_renderObjects.Offset() +
+                                        state * static_cast<int32_t>(game::sizeof_RenderObject2D.Get()));
 }
 
 float* Scale(char* render)
@@ -242,7 +248,8 @@ void Restore(Slot& s)
     }
     gui::SetOrigin(s.item, v.origin[0], v.origin[1]);
     if (void* image = Image(s.item)) {
-        SetScale(&dk2ml::At<char>(image, game::GUI_StaticImage_m_renderObject.Offset()), v.imageScale[0], v.imageScale[1]);
+        SetScale(&dk2ml::At<char>(image, game::GUI_StaticImage_m_renderObject.Offset()), v.imageScale[0],
+                 v.imageScale[1]);
         gui::SetOrigin(image, v.imageOrigin[0], v.imageOrigin[1]);
     }
     if (void* name = gui::Find(s.item, "#name"))
@@ -293,6 +300,10 @@ void Arrange()
     }
 }
 
+// how much of the box's drawn size an icon may take: a margin across, and room for the label below
+constexpr float kIconFitW = 0.85f;
+constexpr float kIconFitH = 0.7f;
+
 // Each icon scaled to fit its box (as the reference box is drawn, minus room for the label), never above the
 // reference icon's scale. The game sets icons keeping the old scale, so this runs after every refresh.
 void Fit()
@@ -305,7 +316,7 @@ void Fit()
     const float* scale = Scale(box);
     float maxScale = ImageScale(refImage)[0];
     for (Slot& s : g_slots)
-        gui::FitImage(Image(s.item), size[0] * scale[0] * 0.85f, size[1] * scale[1] * 0.7f, maxScale);
+        gui::FitImage(Image(s.item), size[0] * scale[0] * kIconFitW, size[1] * scale[1] * kIconFitH, maxScale);
 }
 
 } // namespace
@@ -314,8 +325,7 @@ void TtMerge_Apply()
 {
     if (!g_settings.ttMerge || !OffsetsOk())
         return;
-    void* gameGUI = game::GameGUI();
-    void* screen = gameGUI ? dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizationScreen.Offset()) : nullptr;
+    void* screen = game::CustomizationScreen();
     if (!screen || gui::IsHidden(screen))
         return;
     if (!g_merged) {
@@ -339,12 +349,16 @@ void TtMerge_Apply()
             if (gui::Parent(g_credits) != g_inventory)
                 gui::AddChild(g_inventory, g_credits);
         } else {
-            game::api->Log("ttmerge: no %s (gui/tt_credits.xml); TT's credits stay on its second page", kCredits);
+            if (!g_inventory)
+                game::api->Log("ttmerge: no #inventory_panel; TT's credits stay on its second page");
+            else
+                game::api->Log("ttmerge: no %s (gui/tt_credits.xml); TT's credits stay on its second page", kCredits);
             g_credits = nullptr;
         }
         g_reference = reference;
         g_merged = true;
-        game::api->Log("ttmerge: %s's size for Custom7-9 and SupportGear2/3, now on the main page", gui::Name(reference));
+        game::api->Log("ttmerge: %s's size for Custom7-9 and SupportGear2/3, now on the main page",
+                       gui::Name(reference));
     }
     ShowMerged();
     TtFrames_Apply(g_inventory); // after Reshape: the merged slots' frames take their new size

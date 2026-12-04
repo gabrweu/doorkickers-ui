@@ -48,13 +48,13 @@ constexpr unsigned kDimText = 0xff8c8272; // an empty profile's text
 constexpr float kRenameDx = 30;           // the rename box starts this far into the row (XML: RENAME_DX)
 
 struct Row {
-    void* load;  // the row's Button
-    void* num;   // its number's StaticText (fixed in the XML)
-    void* text;  // its StaticText
-    void* mark;  // the "equipped" bar
-    void* save;  // the SAVE Button
-    void* rename; // the pencil Button
-    void* erase;  // the X Button
+    void* load;        // the row's Button
+    void* num;         // its number's StaticText (fixed in the XML)
+    void* text;        // its StaticText
+    void* mark;        // the "equipped" bar
+    void* save;        // the SAVE Button
+    void* rename;      // the pencil Button
+    void* erase;       // the X Button
     std::string shown; // the text last set
 };
 
@@ -79,6 +79,7 @@ struct Renaming {
     bool active = false;
     loadouts::Set* set = nullptr; // in store.cpp's std::map: stays valid
     int s = 0, i = 0;
+    const void* trooper = nullptr; // whose screen it started on: the status is theirs
 } g_renaming;
 
 // slot locks: a padlock button cloned into each lockable slot's Checkbox, its last child (on top, and hit-tested before
@@ -104,11 +105,11 @@ struct Preview {
     void* border = nullptr;
     void* bg = nullptr;
     void* title = nullptr;
-    void* none = nullptr;                   // "Nothing equipped"
-    void* hint = nullptr;                   // "Click to equip all of it", at the bottom
+    void* none = nullptr;                      // "Nothing equipped"
+    void* hint = nullptr;                      // "Click to equip all of it", at the bottom
     void* headers[loadouts::kCategories] = {}; // GUNS, GEAR, LOOKS
     PreviewGun guns[kPreviewGuns] = {};
-    void* icons[kPreviewIcons] = {};        // GEAR / LOOKS items (StaticImages, not aligned)
+    void* icons[kPreviewIcons] = {}; // GEAR / LOOKS items (StaticImages, not aligned)
 } g_preview;
 struct PreviewShown { // what the pop-up shows now (OnHover repeats while the cursor rests on the row)
     bool shown = false;
@@ -152,18 +153,6 @@ std::string Extras(int skipped, int locked)
     return out.empty() ? out : " (" + out + ")";
 }
 
-void* Screen()
-{
-    void* gameGUI = game::GameGUI();
-    return gameGUI ? dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizationScreen.Offset()) : nullptr;
-}
-
-void* CurrentTrooper()
-{
-    void* gameGUI = game::GameGUI();
-    return gameGUI ? dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizeSelection.Offset()) : nullptr;
-}
-
 std::string RowName(int s, int i)
 {
     return std::string("#dk2ml_lo_") + kSectionKeys[s] + "_" + std::to_string(i + 1);
@@ -180,12 +169,17 @@ std::string SlotLabel(int s, int i)
     return std::string(s ? "team " : "") + "loadout " + std::to_string(i + 1);
 }
 
-// the same, starting a sentence: "Team loadout 2"
+// text starting a sentence: "team loadout 2" -> "Team loadout 2"
+std::string Cap(std::string text)
+{
+    if (!text.empty() && text[0] >= 'a' && text[0] <= 'z')
+        text[0] = static_cast<char>(text[0] - 'a' + 'A');
+    return text;
+}
+
 std::string SlotLabelCap(int s, int i)
 {
-    std::string label = SlotLabel(s, i);
-    label[0] = static_cast<char>(label[0] - 'a' + 'A');
-    return label;
+    return Cap(SlotLabel(s, i));
 }
 
 void SetFitted(void* label, std::string& shown, const std::string& text, gui::TextFit& fit, int lines)
@@ -203,10 +197,18 @@ void SetStatus(const void* trooper, const std::string& text)
     game::api->Log("loadouts: %s", text.c_str());
 }
 
+// Saves loadouts.ini after a change; the status says `done`, or that the file couldn't be written (the change is kept
+// in memory, and goes out with the next save that works).
+void SaveAndReport(const void* trooper, const std::string& done)
+{
+    SetStatus(trooper, loadouts::Save() ? done : "Couldn't save loadouts.ini (see dk2ml.log).");
+}
+
 bool Visible()
 {
-    void* screen = Screen();
-    return g_settings.loadoutTabs && screen && !gui::IsHidden(screen) && !g_listOpen && loadouts::For(CurrentTrooper());
+    void* screen = game::CustomizationScreen();
+    return g_settings.loadoutTabs && screen && !gui::IsHidden(screen) && !g_listOpen &&
+           loadouts::For(game::CustomizeSelection());
 }
 
 // the rows' "equipped" marks: a saved profile that's what the operator has on now
@@ -243,7 +245,7 @@ void UpdateStarting(const void* trooper)
 // the padlocks: shown (setting on, an operator with a key), bright on the operator's locked slots
 void UpdateLocks()
 {
-    const void* trooper = g_settings.loadoutTabs ? CurrentTrooper() : nullptr;
+    const void* trooper = g_settings.loadoutTabs ? game::CustomizeSelection() : nullptr;
     bool shown = trooper && !loadouts::KeyOf(trooper).empty();
     for (const Lock& l : g_locks) {
         gui::ShowIf(l.button, shown);
@@ -264,19 +266,21 @@ void HidePreview()
 // The hover pop-up's layout, top down, in pixels from its top left (the XML pop-up is 452 wide).
 namespace preview {
 constexpr float kPad = 12;
-constexpr float kTextW = 428;         // the title's room
+constexpr float kTextW = 428; // the title's room
 constexpr float kTitleH = 34;
 constexpr float kHeaderH = 28;
 constexpr float kSectionGap = 6;
-constexpr float kHintH = 26;          // the "click to equip" line at the bottom
-constexpr float kBorder = 2;          // the orange frame around the fill
-constexpr float kGap = 12;            // between the panel and the pop-up
-constexpr float kBelowPanel = 500;    // how far it may reach below the panel (still above Trooper Toolbox's BACK)
+constexpr float kHintH = 26;       // the "click to equip" line at the bottom
+constexpr float kBorder = 2;       // the orange frame around the fill
+constexpr float kGap = 12;         // between the panel and the pop-up
+constexpr float kBelowPanel = 500; // how far it may reach below the panel (still above Trooper Toolbox's BACK)
 // a weapon row: the icon in a 150x46 box, the name and (below it) the attachments right of it
 constexpr float kGunH = 56;
 constexpr float kGunIconW = 150, kGunIconH = 46, kGunIconScale = 0.45f;
 constexpr float kGunTextX = 172, kGunTextW = 268;
 constexpr float kGunAttDy = 27;
+constexpr float kGunTextDy = 3; // a gun's name below its row's top, so it sits level with the icon
+constexpr float kHintDy = 4;    // the hint a little below the last section
 // GEAR / LOOKS: icons only, 6 per row in 68x60 cells 4 apart, each fitted into 64x56
 constexpr int kIconCols = 6;
 constexpr float kCellW = 68, kCellH = 60, kCellGap = 4;
@@ -319,7 +323,7 @@ void ShowPreview(void* row, const std::string& title, const loadouts::Items& ite
 
     struct Place {
         void* item;
-        float x, y;  // texts: their top left; icons: their box's centre
+        float x, y; // texts: their top left; icons: their box's centre
         bool centred;
     };
     std::vector<Place> places;
@@ -346,11 +350,11 @@ void ShowPreview(void* row, const std::string& title, const loadouts::Items& ite
                 places.push_back({g.img, kPad + kGunIconW / 2, y + kGunH / 2, true});
                 gui::SetTextFittedWidth(g.name, e.name, kGunTextW);
                 gui::ShowIf(g.name, true);
-                places.push_back({g.name, kGunTextX, y + 3, false});
+                places.push_back({g.name, kGunTextX, y + kGunTextDy, false});
                 if (!e.attachments.empty()) {
                     gui::SetTextFittedWidth(g.att, e.attachments, kGunTextW);
                     gui::ShowIf(g.att, true);
-                    places.push_back({g.att, kGunTextX, y + 3 + kGunAttDy, false});
+                    places.push_back({g.att, kGunTextX, y + kGunTextDy + kGunAttDy, false});
                 }
                 y += kGunH;
             }
@@ -372,7 +376,7 @@ void ShowPreview(void* row, const std::string& title, const loadouts::Items& ite
         places.push_back({pv.none, kPad, y, false});
         y += kHeaderH;
     }
-    places.push_back({pv.hint, kPad, y + 4, false});
+    places.push_back({pv.hint, kPad, y + kHintDy, false});
     y += kHintH;
     float h = std::ceil(y + kPad);
 
@@ -386,7 +390,7 @@ void ShowPreview(void* row, const std::string& title, const loadouts::Items& ite
         if (pl.centred)
             gui::SetOrigin(pl.item, pl.x - w / 2, h / 2 - pl.y); // not aligned: from the pop-up's centre, +y up
         else
-            gui::SetOrigin(pl.item, pl.x, -pl.y);                // align="lt", no sizeX: from its top left
+            gui::SetOrigin(pl.item, pl.x, -pl.y); // align="lt", no sizeX: from its top left
     }
 
     // beside the panel; the row's m_alignOffset is its XML origin in #dk2ml_lo_box (lt: y = -its top), and the pop-up's
@@ -404,7 +408,7 @@ void ShowPreview(void* row, const std::string& title, const loadouts::Items& ite
 // profile (or no pop-up in the XML).
 void ShowRowPreview(void* row)
 {
-    const void* trooper = CurrentTrooper();
+    const void* trooper = game::CustomizeSelection();
     if (!g_preview.root || !row) {
         HidePreview();
         return;
@@ -427,7 +431,8 @@ void ShowRowPreview(void* row)
                 HidePreview();
                 return;
             }
-            std::string title = std::string(s ? "TEAM LOADOUT " : "LOADOUT ") + std::to_string(i + 1) + (p->name.empty() ? "" : ": " + p->name);
+            std::string title = std::string(s ? "TEAM LOADOUT " : "LOADOUT ") + std::to_string(i + 1) +
+                                (p->name.empty() ? "" : ": " + p->name);
             ShowPreview(row, title, p->items);
             return;
         }
@@ -438,11 +443,12 @@ void Refresh()
 {
     if (!g_panel)
         return;
-    void* screen = Screen();
+    void* screen = game::CustomizationScreen();
     if (g_settings.loadoutTabs && (!screen || gui::IsHidden(screen)))
         return; // hidden with the screen; the selection may be stale until it opens again
     if (g_settings.loadoutTabs)
-        loadouts::history::Track(CurrentTrooper()); // a gear change since the last refresh becomes an undo step
+        loadouts::history::Track(
+            game::CustomizeSelection()); // a gear change since the last refresh becomes an undo step
     UpdateLocks();
     bool visible = Visible();
     gui::ShowIf(g_panel, visible);
@@ -450,10 +456,11 @@ void Refresh()
         HidePreview();
         return;
     }
-    const void* trooper = CurrentTrooper();
+    const void* trooper = game::CustomizeSelection();
 
     std::string squad = loadouts::SquadName(trooper);
-    SetFitted(g_titles[0], g_titleShown[0], std::string("MY LOADOUTS: ") + portraits::TrooperName(trooper), g_titleFit, 1);
+    SetFitted(g_titles[0], g_titleShown[0], std::string("MY LOADOUTS: ") + portraits::TrooperName(trooper), g_titleFit,
+              1);
     SetFitted(g_titles[1], g_titleShown[1], "TEAM LOADOUTS: " + squad, g_titleFit, 1);
 
     for (int s = 0; s < kSections; s++) {
@@ -486,46 +493,18 @@ void Refresh()
         g_statusText.clear(); // about another operator
     SetFitted(g_status, g_statusShown, g_statusText.empty() ? " " : g_statusText, g_statusFit, 1);
     if (g_previewShown.shown)
-        ShowRowPreview(const_cast<void*>(g_previewShown.row)); // eg. the hovered profile was loaded into (re-laid out only if it changed)
+        ShowRowPreview(const_cast<void*>(
+            g_previewShown.row)); // eg. the hovered profile was loaded into (re-laid out only if it changed)
 }
 
-// The starting loadout row: the class's starting loadout, every slot (what it doesn't name is emptied), as LOAD does.
-void LoadStarting()
+// Equips a whole loadout (every slot) on the operator as one undo step, "Loaded <label>"; the status says how it went.
+void Equip(void* trooper, const loadouts::Items& items, const std::string& label)
 {
-    void* trooper = CurrentTrooper();
-    loadouts::Items items = loadouts::StartingLoadout(trooper);
-    if (items.empty())
-        return;
     loadouts::history::Track(trooper); // changes not seen yet are their own step
     loadouts::WriteResult r = loadouts::Write(trooper, loadouts::kAll, items);
-    loadouts::history::Track(trooper, "Loaded starting loadout"); // undo goes back to before the load
-    if (!r.changed && !r.skipped && !r.locked)
-        SetStatus(trooper, "Starting loadout already equipped.");
-    else
-        SetStatus(trooper, "Loaded starting loadout" + Extras(r.skipped, r.locked));
-    if (r.changed)
-        game::SaveAndRefresh(trooper); // runs Loadouts_Refresh (Customize_OnTrooperSelected)
-    Refresh();
-}
-
-void Load(int s, int i)
-{
-    void* trooper = CurrentTrooper();
-    loadouts::Set* set = SetOf(s, trooper);
-    if (!set)
-        return;
-    const loadouts::Profile& p = set->profiles[i];
-    std::string label = SlotLabel(s, i);
-    if (!p.used) {
-        SetStatus(trooper, SlotLabelCap(s, i) + " is empty.");
-        Refresh();
-        return;
-    }
-    loadouts::history::Track(trooper); // changes not seen yet are their own step
-    loadouts::WriteResult r = loadouts::Write(trooper, loadouts::kAll, p.items);
     loadouts::history::Track(trooper, "Loaded " + label); // undo goes back to before the load
     if (!r.changed && !r.skipped && !r.locked)
-        SetStatus(trooper, SlotLabelCap(s, i) + " already equipped.");
+        SetStatus(trooper, Cap(label) + " already equipped.");
     else
         SetStatus(trooper, "Loaded " + label + Extras(r.skipped, r.locked));
     if (r.changed)
@@ -533,34 +512,60 @@ void Load(int s, int i)
     Refresh();
 }
 
+// The starting loadout row: the class's starting loadout, every slot (what it doesn't name is emptied), as LOAD does.
+void LoadStarting()
+{
+    void* trooper = game::CustomizeSelection();
+    loadouts::Items items = loadouts::StartingLoadout(trooper);
+    if (!items.empty())
+        Equip(trooper, items, "starting loadout");
+}
+
+void Load(int s, int i)
+{
+    void* trooper = game::CustomizeSelection();
+    loadouts::Set* set = SetOf(s, trooper);
+    if (!set)
+        return;
+    const loadouts::Profile& p = set->profiles[i];
+    if (!p.used) {
+        SetStatus(trooper, SlotLabelCap(s, i) + " is empty.");
+        Refresh();
+        return;
+    }
+    Equip(trooper, p.items, SlotLabel(s, i));
+}
+
 void Save(int s, int i)
 {
-    void* trooper = CurrentTrooper();
+    void* trooper = game::CustomizeSelection();
     loadouts::Set* set = SetOf(s, trooper);
     if (!set)
         return;
     loadouts::Profile& p = set->profiles[i];
     p.used = true;
     p.items = loadouts::Read(trooper, loadouts::kAll); // the name stays
-    loadouts::Save();
-    SetStatus(trooper, "Saved " + SlotLabel(s, i) + ".");
+    SaveAndReport(trooper, "Saved " + SlotLabel(s, i) + ".");
     Refresh();
 }
 
 // UNDO: the gear from before the last change (a loaded profile, single items, Paste loadout...)
 void Undo()
 {
-    void* trooper = CurrentTrooper();
+    void* trooper = game::CustomizeSelection();
     if (!trooper)
         return;
     loadouts::history::Track(trooper); // a change not seen yet is the step to undo
     loadouts::history::Undone u = loadouts::history::Undo(trooper);
     if (!u.done) {
         SetStatus(trooper, "Nothing to undo.");
+    } else if (u.blocked) {
+        SetStatus(trooper, "Locked: unlock to undo " + u.label + ".");
     } else {
         if (!u.restored.empty())
             game::api->Log("loadouts: undo restored %s", u.restored.c_str()); // too long for the one-line status
-        SetStatus(trooper, "Undid: " + u.label + Extras(u.skipped, u.locked) + (u.restored.empty() ? " (no change)" : ""));
+        SetStatus(trooper,
+                  "Undid: " + u.label + Extras(u.skipped, u.locked) + (u.restored.empty() ? " (no change)" : ""));
     }
     if (u.changed)
         game::SaveAndRefresh(trooper); // runs Loadouts_Refresh (Customize_OnTrooperSelected)
@@ -581,22 +586,23 @@ void FinishRename()
     std::string label = SlotLabel(g_renaming.s, g_renaming.i);
     if (name != p.name) {
         p.name = name;
-        loadouts::Save();
-        SetStatus(CurrentTrooper(), name.empty() ? "Unnamed " + label + "." : "Named " + label + " \"" + name + "\".");
+        SaveAndReport(g_renaming.trooper,
+                      name.empty() ? "Unnamed " + label + "." : "Named " + label + " \"" + name + "\".");
     }
     Refresh();
 }
 
-// The pencil: the rename box over the row's first line, holding the current name, focused (it then gets the keyboard).
+// The pencil: the rename box over the row, holding the current name, focused (it then gets the keyboard).
 void StartRename(int s, int i)
 {
     if (g_renaming.active)
         FinishRename(); // another row's rename still open
-    loadouts::Set* set = SetOf(s, CurrentTrooper());
+    void* trooper = game::CustomizeSelection();
+    loadouts::Set* set = SetOf(s, trooper);
     if (!set || !g_renameBox)
         return;
     HidePreview(); // the box goes over the row
-    g_renaming = {true, set, s, i};
+    g_renaming = {true, set, s, i, trooper};
     const float* row = &dk2ml::At<float>(g_rows[s][i].load, game::GUI_Item_m_alignOffset.Offset()); // its XML origin
     gui::SetOrigin(g_renameBox, row[0] + kRenameDx, row[1]); // beside the row's number, which stays visible
     game::GUI_Editbox_SetText_varg(g_renameBox, "%s", set->profiles[i].name.c_str());
@@ -607,7 +613,7 @@ void StartRename(int s, int i)
 // X: the profile's saved items and name gone (the operator's gear isn't touched)
 void Erase(int s, int i)
 {
-    void* trooper = CurrentTrooper();
+    void* trooper = game::CustomizeSelection();
     loadouts::Set* set = SetOf(s, trooper);
     if (!set)
         return;
@@ -621,8 +627,7 @@ void Erase(int s, int i)
         SetStatus(trooper, SlotLabelCap(s, i) + " is already empty.");
     } else {
         p = {};
-        loadouts::Save();
-        SetStatus(trooper, "Erased " + label + ".");
+        SaveAndReport(trooper, "Erased " + label + ".");
     }
     Refresh();
 }
@@ -699,15 +704,14 @@ Preview FindPreview(void* panel)
 // Callback on a padlock's OnClick: the item is our clone in the slot
 void OnLockClicked(void* item, float, float, void*)
 {
-    void* trooper = CurrentTrooper();
+    void* trooper = game::CustomizeSelection();
     if (!g_settings.loadoutTabs || !trooper)
         return;
     for (const Lock& l : g_locks) {
         if (l.button != item)
             continue;
         bool locked = loadouts::ToggleLock(trooper, l.slot);
-        loadouts::Save();
-        SetStatus(trooper, (locked ? "Locked " : "Unlocked ") + SlotTitle(l.slot) + ".");
+        SaveAndReport(trooper, (locked ? "Locked " : "Unlocked ") + SlotTitle(l.slot) + ".");
         Refresh();
         return;
     }
@@ -756,15 +760,7 @@ void PlacePanel(void* screen, void* panel)
         gui::AddChild(screen, panel);
         return;
     }
-    bool moving = false;
-    for (void* c : gui::Children(screen)) {
-        if (c == anchor) {
-            moving = true;
-            gui::AddChild(screen, panel);
-        }
-        if (moving && c != panel)
-            gui::AddChild(screen, c);
-    }
+    gui::InsertBefore(screen, anchor, {panel});
 }
 
 // Finds the panel and every row, all or nothing (logged once per GUI), and moves the panel into the screen.
@@ -827,12 +823,14 @@ bool FindPanel(void* screen)
     void* layer = gui::Find(game::GuiRoot(), "#dk2ml_lo_preview_layer");
     g_preview = layer ? FindPreview(layer) : Preview{};
     if (!g_preview.root)
-        game::api->Log("loadouts: no #dk2ml_lo_preview_layer > #dk2ml_lo_preview (or one of its lines), no hover pop-up");
+        game::api->Log(
+            "loadouts: no #dk2ml_lo_preview_layer > #dk2ml_lo_preview (or one of its lines), no hover pop-up");
     gui::ShowIf(gui::Find(layer, "#dk2ml_lo_preview"), false);
     // renaming needs our Editbox and the game's Editbox functions; without them the pencils go
     g_renameBox = game::EditboxUsable() ? gui::Find(panel, "#dk2ml_lo_rename_box") : nullptr;
     if (!g_renameBox)
-        game::api->Log("loadouts: %s, loadouts can't be renamed", game::EditboxUsable() ? "no #dk2ml_lo_rename_box" : "no Editbox functions");
+        game::api->Log("loadouts: %s, loadouts can't be renamed",
+                       game::EditboxUsable() ? "no #dk2ml_lo_rename_box" : "no Editbox functions");
     gui::ShowIf(gui::Find(panel, "#dk2ml_lo_rename_box"), false);
     for (auto& section : g_rows)
         for (Row& r : section)
@@ -853,8 +851,9 @@ bool FindPanel(void* screen)
         gui::SetCallback(starting, game::EVENT_CURSOR_HOVER.Get(), OnRowHover);
         gui::SetCallback(starting, game::EVENT_CURSOR_HOVER_END.Get(), OnRowHoverEnd);
     } else {
-        game::api->Log("loadouts: %s, no starting loadout row", game::StartingLoadoutUsable() ? "no #dk2ml_lo_my_default (or its _text / _on)"
-                                                                                              : "starting loadout bindings off");
+        game::api->Log("loadouts: %s, no starting loadout row", game::StartingLoadoutUsable()
+                                                                    ? "no #dk2ml_lo_my_default (or its _text / _on)"
+                                                                    : "starting loadout bindings off");
         gui::ShowIf(starting, false);
     }
     if (gui::Parent(panel) != screen)
@@ -875,7 +874,7 @@ bool FindPanel(void* screen)
 
 void Loadouts_Attach()
 {
-    void* screen = Screen();
+    void* screen = game::CustomizationScreen();
     if (!screen)
         return;
     if (!g_panel && !FindPanel(screen))

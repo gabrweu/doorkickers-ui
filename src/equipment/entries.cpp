@@ -1,7 +1,6 @@
 #include "equipment/entries.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -9,6 +8,7 @@
 #include <vector>
 
 #include "core/game.h"
+#include "core/text.h"
 #include "core/gui.h"
 #include "core/natural.h"
 #include "core/settings.h"
@@ -17,14 +17,6 @@
 namespace entries {
 
 namespace {
-
-std::string Upper(const std::string& s)
-{
-    std::string u(s);
-    for (char& c : u)
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    return u;
-}
 
 bool Has(const std::string& s, const char* part)
 {
@@ -52,8 +44,7 @@ bool RedforCaliber(const std::string& c)
 bool AkName(const std::string& name)
 {
     size_t i = name.find_first_not_of(' ');
-    return i != std::string::npos && name.size() >= i + 2 && std::toupper(static_cast<unsigned char>(name[i])) == 'A' &&
-           std::toupper(static_cast<unsigned char>(name[i + 1])) == 'K';
+    return i != std::string::npos && text::Upper(name.substr(i, 2)) == "AK";
 }
 
 // Mods file some machine guns and marksman rifles as "rifle" (Wotan's Minimi 7.62 and SCAR 20; NGF/GOON's PKMs).
@@ -87,7 +78,7 @@ std::string WeaponGroup(const std::string& c)
         return "SHIELDS";
     if (Has(c, "rifle"))
         return "RIFLES";
-    return Upper(c);
+    return text::Upper(c);
 }
 
 // Group labels for the other item types, by EquipmentType::eType enumerator name: optional bindings, resolved with
@@ -160,19 +151,14 @@ bool Visible(void* parent, const char* name)
     return item && !gui::IsHidden(item);
 }
 
-bool Digit(char c)
-{
-    return c >= '0' && c <= '9';
-}
-
 // A number at name[i] ("5.56", ".45", "5,56": '.' or ',' as the decimal mark), moving i past it. False if none.
 bool Number(const std::string& name, size_t& i, float& out)
 {
     std::string digits;
     for (; i < name.size(); i++) {
         char c = name[i];
-        bool mark = (c == '.' || c == ',') && i + 1 < name.size() && Digit(name[i + 1]);
-        if (!Digit(c) && !mark)
+        bool mark = (c == '.' || c == ',') && i + 1 < name.size() && natural::IsDigit(name[i + 1]);
+        if (!natural::IsDigit(c) && !mark)
             break;
         digits += c == ',' ? '.' : c;
     }
@@ -195,7 +181,8 @@ CaliberKey CaliberSize(const std::string& name)
 {
     CaliberKey key;
     size_t i = 0;
-    while (i < name.size() && !Digit(name[i]) && !(name[i] == '.' && i + 1 < name.size() && Digit(name[i + 1])))
+    while (i < name.size() && !natural::IsDigit(name[i]) &&
+           !(name[i] == '.' && i + 1 < name.size() && natural::IsDigit(name[i + 1])))
         i++;
     if (i == name.size())
         return key;
@@ -213,10 +200,7 @@ CaliberKey CaliberSize(const std::string& name)
         if (i < name.size() && (name[i] == 'x' || name[i] == 'X') && Number(name, after, length)) {
             key.length = length;
         } else {
-            std::string rest = name.substr(i, 5);
-            for (char& c : rest)
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (rest.rfind("ga", 0) == 0)
+            if (text::Lower(name.substr(i, 2)) == "ga")
                 key.kind = 1; // "12 Gauge"
         }
     }
@@ -269,9 +253,8 @@ bool FromStockList(void* stockList, List& out)
         } else if (const void* tmpl = game::ObjectLibrary_GetEquipment(library, e.id.c_str())) {
             e.type = dk2ml::At<int>(tmpl, game::Equipment_Template_type.Offset());
             e.image = dk2ml::At<const char*>(tmpl, game::Equipment_Template_guiImage.Offset());
-            e.category = Str(tmpl, game::Equipment_Template_category.Offset() + game::HashedString_m_pString.Offset());
-            for (char& c : e.category)
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            e.category = text::Lower(
+                Str(tmpl, game::Equipment_Template_category.Offset() + game::HashedString_m_pString.Offset()));
             if (e.type == game::EquipmentType_FIREARM.Get()) {
                 // only firearm templates are EqpFirearm_Template, so only they have these fields
                 // a suppressed variant's own list icon (1.14: the silencer), as the stock list shows it
@@ -285,20 +268,21 @@ bool FromStockList(void* stockList, List& out)
                 if (caliber >= 0) {
                     e.caliber = Str(tmpl, caliber);
                     // looked up with the key as written (the lookup may be case-sensitive: "9x39AP")
-                    const char* shown = e.caliber.empty() ? nullptr : game::Loca_GetTextForId(e.caliber.c_str(), true, false);
+                    const char* shown =
+                        e.caliber.empty() ? nullptr : game::Loca_GetTextForId(e.caliber.c_str(), true, false);
                     e.caliberName = shown ? shown : "";
-                    for (char& c : e.caliber)
-                        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                    e.caliber = text::Lower(e.caliber);
                 }
                 e.rounds = static_cast<int>(game::ModifiableParam(tmpl, "roundsPerMagazine", 0));
-                e.accuracy = std::min(game::ModifiableParam(tmpl, "accuracyStart", 0), game::ModifiableParam(tmpl, "accuracyEnd", 0));
+                e.accuracy = std::min(game::ModifiableParam(tmpl, "accuracyStart", 0),
+                                      game::ModifiableParam(tmpl, "accuracyEnd", 0));
                 // once: SmgCaliber expects the XML key (eg. "@firearm_caliber_9x19_name"), not localized text, and
                 // rounds/accuracy show whether the <ModifiableParams> walk found its names
                 static bool logged = false;
                 if (!logged) {
                     logged = true;
-                    game::api->Log("caliber sample: %s = \"%s\" rounds=%d accuracy=%.0f", e.id.c_str(), e.caliber.c_str(),
-                                   e.rounds, e.accuracy);
+                    game::api->Log("caliber sample: %s = \"%s\" rounds=%d accuracy=%.0f", e.id.c_str(),
+                                   e.caliber.c_str(), e.rounds, e.accuracy);
                 }
             }
             if (binding.empty())
@@ -340,8 +324,8 @@ bool FromStockList(void* stockList, List& out)
         std::rotate(members.begin(), members.begin() + g, members.begin() + g + 1);
         break;
     }
-    // each group's items by their shown (localized) name, in natural order (G3 < G36); same names keep stock order
-    // gun groups (every member a firearm) by caliber, then name (CaliberThenName); other gear keeps the stock order
+    // gun groups (every member a firearm) by caliber, then shown (localized) name in natural order (G3 < G36), equal
+    // ones in stock order (CaliberThenName); other gear keeps the stock order
     if (g_settings.sortByName) {
         std::vector<CaliberKey> keys(read.size());
         for (size_t i = 0; i < read.size(); i++) {
@@ -351,14 +335,17 @@ bool FromStockList(void* stockList, List& out)
             static bool logged = false; // once: shows the parse works on this language's caliber names
             if (!logged) {
                 logged = true;
-                game::api->Log("caliber size sample: \"%s\" = kind %d, %.1f x %.0f", read[i].caliberName.c_str(), keys[i].kind,
-                               keys[i].bore, keys[i].length);
+                game::api->Log("caliber size sample: \"%s\" = kind %d, %.1f x %.0f", read[i].caliberName.c_str(),
+                               keys[i].kind, keys[i].bore, keys[i].length);
             }
         }
         for (std::vector<size_t>& m : members) {
-            bool guns = std::all_of(m.begin(), m.end(), [&](size_t i) { return read[i].type == game::EquipmentType_FIREARM.Get(); });
+            bool guns = std::all_of(m.begin(), m.end(),
+                                    [&](size_t i) { return read[i].type == game::EquipmentType_FIREARM.Get(); });
             if (guns)
-                std::stable_sort(m.begin(), m.end(), [&](size_t a, size_t b) { return CaliberThenName(read[a], keys[a], read[b], keys[b]); });
+                std::stable_sort(m.begin(), m.end(), [&](size_t a, size_t b) {
+                    return CaliberThenName(read[a], keys[a], read[b], keys[b]);
+                });
         }
     }
 
@@ -373,10 +360,6 @@ bool FromStockList(void* stockList, List& out)
     }
     return true;
 }
-
-} // namespace entries
-
-namespace entries {
 
 namespace {
 
@@ -409,8 +392,11 @@ void MarkSquadUse(List& list, const void* trooper)
     std::string example;
     for (const void* mate : portraits::Squadmates(trooper)) {
         for (int64_t slot = 1; slot < game::Inventory_NUM_VALUES.Get(); slot++) {
-            const char* item = &dk2ml::At<char>(mate, game::Roster_Trooper_inventory.Offset() + static_cast<int32_t>(slot * game::sizeof_StaticString48.Get()));
-            if (dk2ml::At<unsigned>(item, game::StaticString48_m_hash.Offset()) == 0 || !item[game::StaticString48_m_szString.Offset()])
+            const char* item =
+                &dk2ml::At<char>(mate, game::Roster_Trooper_inventory.Offset() +
+                                           static_cast<int32_t>(slot * game::sizeof_StaticString48.Get()));
+            if (dk2ml::At<unsigned>(item, game::StaticString48_m_hash.Offset()) == 0 ||
+                !item[game::StaticString48_m_szString.Offset()])
                 continue;
             const char* name = item + game::StaticString48_m_szString.Offset();
             add(name, mate);
@@ -425,8 +411,12 @@ void MarkSquadUse(List& list, const void* trooper)
             }
         }
     }
-    if (twins)
-        game::api->Log("squad usage: %d suppressed weapon(s) counted for their plain version (eg. %s)", twins, example.c_str());
+    static bool s_loggedTwins = false; // once: the list is built on every slot click
+    if (twins && !s_loggedTwins) {
+        game::api->Log("squad usage: %d suppressed weapon(s) counted for their plain version (eg. %s)", twins,
+                       example.c_str());
+        s_loggedTwins = true;
+    }
     for (Entry& e : list.entries) {
         e.usedBy.clear();
         auto it = e.id.empty() ? users.end() : users.find(e.id);

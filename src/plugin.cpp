@@ -7,7 +7,8 @@
 //   - the trooper hover tooltip shows Support Gear 2/3 (lockpick, crowbar, halligan, ...) with names (hudtip.cpp)
 //   - in missions, the action wheel's target and path pages on one wheel (wheel.cpp)
 //   - Trooper Toolbox's second-page slots on the main page, its page button gone (ttmerge.cpp)
-//   - a loadouts panel: per operator and per squad, 4 saved loadouts each for guns, gear and looks (loadouts/)
+//   - a loadouts panel: 5 saved whole loadouts per operator and 5 per squad, the class's starting loadout, slot locks
+//     and undo (loadouts/)
 //   - on the campaign selection screen, which squads completed each campaign (cards.cpp; from the Item::Show hook)
 //   - an on/off switch per feature on this mod's page of the loader's Native mods screen (settings.cpp)
 //
@@ -32,13 +33,12 @@
 
 // The loader reads this from the DLL without running it. It gives the name on the Native mods screen and in the
 // Workshop prompt, and the plugin API version this needs.
-DK2ML_PLUGIN_MANIFEST(1,"era's UI Enhancements", PLUGIN_VERSION, "era", "", 114);
+DK2ML_PLUGIN_MANIFEST(1, "era's UI Enhancements", PLUGIN_VERSION, "era", "", 114);
 
 namespace {
 
 // a pointer kept in scratch[] from a pre for its post
-template <typename T>
-T* Kept(uint64_t slot)
+template <typename T> T* Kept(uint64_t slot)
 {
     return reinterpret_cast<T*>(slot);
 }
@@ -73,7 +73,7 @@ void DeployTouch1DownPost(DK2ML_Regs* r, void*)
     g_inTouch1Down = r->scratch[0] != 0;
     if (g_trooperSelected) {
         g_trooperSelected = false;
-        game::OnCustomizeTrooperSelected(game::GameGUI_m_pCustomizeSelection(game::GameGUI()));
+        game::OnCustomizeTrooperSelected(game::CustomizeSelection());
     }
 }
 
@@ -193,13 +193,12 @@ void UpdateHumanTooltipPost(DK2ML_Regs* r, void*)
 int OpenWaypointMenuPre(DK2ML_Regs* r, void*)
 {
     r->scratch[0] = reinterpret_cast<uint64_t>(dk2ml::Arg<const void*>(r, 1));
-    r->scratch[1] = static_cast<uint64_t>(dk2ml::Arg<int>(r, 2));
     return DK2ML_CALL_ORIGINAL;
 }
 
 void OpenWaypointMenuPost(DK2ML_Regs* r, void*)
 {
-    Wheel_OnOpened(Kept<const void>(r->scratch[0]), static_cast<int>(r->scratch[1]));
+    Wheel_OnOpened(Kept<const void>(r->scratch[0]));
 }
 
 // bool GameGUI::WaypointMenu_OnEvent(int eventId, const GUI::sEventParams*)
@@ -247,18 +246,18 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API* api, const DK2ML_PluginInfo* 
     Settings_Register(api);
 
     using namespace game;
-    bool ok = dk2ml::On(api, DK2ML_EVENT_GUI_LOADED, OnGuiLoaded) && dk2ml::On(api, DK2ML_EVENT_FRAME, OnFrame) &&
-              (InlinedCustomize()
-                   ? dk2ml::Hook(api, GameGUI_Deploy_Touch1Down, DeployTouch1DownPre, DeployTouch1DownPost) &&
-                         dk2ml::Hook(api, GameGUI_Deploy_Update, DeployUpdatePre) &&
-                         dk2ml::Hook(api, GameGUI_OnEvent, CustomizeOnEventPre, CustomizeOnEventPost)
-                   : dk2ml::Hook(api, GameGUI_Customize_OnTrooperSelected, OnTrooperSelectedPre, OnTrooperSelectedPost) &&
-                         dk2ml::Hook(api, GameGUI_Customize_OnEvent, CustomizeOnEventPre, CustomizeOnEventPost)) &&
-              dk2ml::Hook(api, GameGUI_Customize_OnChangePortrait, OnChangePortraitPre) &&
-              dk2ml::Hook(api, GUI_ItemList_Init, ItemListInitPre, ItemListInitPost) &&
-              dk2ml::Hook(api, GUI_Item_Show, ItemShowPre) &&
-              dk2ml::Hook(api, GUI_Item_Hide, ItemHidePre) &&
-              dk2ml::Hook(api, UpdateHumanTooltip, UpdateHumanTooltipPre, UpdateHumanTooltipPost);
+    bool ok =
+        dk2ml::On(api, DK2ML_EVENT_GUI_LOADED, OnGuiLoaded) && dk2ml::On(api, DK2ML_EVENT_FRAME, OnFrame) &&
+        (InlinedCustomize()
+             ? dk2ml::Hook(api, GameGUI_Deploy_Touch1Down, DeployTouch1DownPre, DeployTouch1DownPost) &&
+                   dk2ml::Hook(api, GameGUI_Deploy_Update, DeployUpdatePre) &&
+                   dk2ml::Hook(api, GameGUI_OnEvent, CustomizeOnEventPre, CustomizeOnEventPost)
+             : dk2ml::Hook(api, GameGUI_Customize_OnTrooperSelected, OnTrooperSelectedPre, OnTrooperSelectedPost) &&
+                   dk2ml::Hook(api, GameGUI_Customize_OnEvent, CustomizeOnEventPre, CustomizeOnEventPost)) &&
+        dk2ml::Hook(api, GameGUI_Customize_OnChangePortrait, OnChangePortraitPre) &&
+        dk2ml::Hook(api, GUI_ItemList_Init, ItemListInitPre, ItemListInitPost) &&
+        dk2ml::Hook(api, GUI_Item_Show, ItemShowPre) && dk2ml::Hook(api, GUI_Item_Hide, ItemHidePre) &&
+        dk2ml::Hook(api, UpdateHumanTooltip, UpdateHumanTooltipPre, UpdateHumanTooltipPost);
     if (!ok)
         return 3;
     // optional: without it (logged in Resolve) the action wheel keeps its two pages

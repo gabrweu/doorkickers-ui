@@ -43,31 +43,31 @@ extern dk2ml::Fn<void(void* root)> UpdateHumanTooltip;
 extern dk2ml::Fn<void(void* gameGUI, const void* wp, int type)> GameGUI_OpenWaypointMenu;
 // bool GameGUI::WaypointMenu_OnEvent(int eventId, const GUI::sEventParams*): the wheel's GUI_GAME_WAYPOINT_* events
 extern dk2ml::Fn<bool(void* gameGUI, int eventId, const void* params)> GameGUI_WaypointMenu_OnEvent;
-extern dk2ml::Field<void*> GameGUI_m_pWaypointMenu;          // #waypoint_menu
+extern dk2ml::Field<void*> GameGUI_m_pWaypointMenu; // #waypoint_menu
 // GUI::Item::m_userData, a GUI::sUserData {void* ptr; unsigned id}. On #waypoint_menu: ptr = the game's static
 // unsigned holding the target entity id the open stored (0 on the path page), id = the waypoint's id.
 extern dk2ml::Field<uint8_t> GUI_Item_m_userData;
 extern dk2ml::Field<void*> GUI_sUserData_ptr;
-extern dk2ml::Field<void*> GUI_sEventParams_owner;           // the item whose action raised the event
-extern dk2ml::Field<int> GUIManager_m_width;                 // the GUI's size (what the wheel's placement uses)
+extern dk2ml::Field<void*> GUI_sEventParams_owner; // the item whose action raised the event
+extern dk2ml::Field<int> GUIManager_m_width;       // the GUI's size (what the wheel's placement uses)
 extern dk2ml::Field<int> GUIManager_m_height;
-extern dk2ml::Enum OPEN_WAYPOINTS_TARGETED;                  // GameGUI::eOpenWaypointsType
+extern dk2ml::Enum OPEN_WAYPOINTS_TARGETED; // GameGUI::eOpenWaypointsType
 extern dk2ml::Enum OPEN_WAYPOINTS_PATH;
-extern dk2ml::Enum GUI_GAME_WAYPOINT_CLICKED;                // an action button: OnChangeAction(type, slot, target)
+extern dk2ml::Enum GUI_GAME_WAYPOINT_CLICKED; // an action button: OnChangeAction(type, slot, target)
 // The action wheel's names resolved and their layout looks right (else the one-page wheel is off; logged in Resolve).
 bool WheelUsable();
 // A wheel button's click actions, to tell which action and item it's for (the game's button helper writes the action
 // type and inventory slot into the eventParams of each action whose eventId is GUI_GAME_WAYPOINT_CLICKED). Optional,
 // see WheelButtonSlotsUsable.
-extern dk2ml::Field<uint8_t> GUI_Item_m_eventProperties;     // GUI::Item::sItemEventProperties[], by eItemEventType
+extern dk2ml::Field<uint8_t> GUI_Item_m_eventProperties; // GUI::Item::sItemEventProperties[], by eItemEventType
 extern dk2ml::TypeSize sizeof_ItemEventProperties;
-extern dk2ml::Field<uint8_t> ItemEventProperties_actions;    // List<GUI::sAction *>
+extern dk2ml::Field<uint8_t> ItemEventProperties_actions; // List<GUI::sAction *>
 extern dk2ml::Field<void*> List_ActionPtr_m_list;
 extern dk2ml::Field<int> List_ActionPtr_m_elements;
 extern dk2ml::Field<int> GUI_sAction_eventId;
-extern dk2ml::Field<uint8_t> GUI_sAction_eventParams;        // GUI::sEventParams
-extern dk2ml::Field<int> GUI_sEventParams_iParam1;           // for a wheel button: the action type
-extern dk2ml::Field<int> GUI_sEventParams_iParam2;           // for a wheel button: the inventory slot (0 = no item)
+extern dk2ml::Field<uint8_t> GUI_sAction_eventParams; // GUI::sEventParams
+extern dk2ml::Field<int> GUI_sEventParams_iParam1;    // for a wheel button: the action type
+extern dk2ml::Field<int> GUI_sEventParams_iParam2;    // for a wheel button: the inventory slot (0 = no item)
 // Those names resolved and their layout looks right (else the merged wheel can't pair an item's two buttons or drop
 // repeated actions).
 bool WheelButtonSlotsUsable();
@@ -106,105 +106,103 @@ extern dk2ml::Fn<const void*(const char* fileName)> CampaignManager_GetDef;
 extern dk2ml::Global<void*> g_pGUIManager;
 extern dk2ml::Global<void*> g_pGameGUI;
 extern dk2ml::Global<void*> g_pObjectLibrary;
-extern dk2ml::Global<uint8_t> GUI_Button_vftable;      // to type-check items before class-specific calls
+extern dk2ml::Global<uint8_t> GUI_Button_vftable; // to type-check items before class-specific calls
 extern dk2ml::Global<uint8_t> GUI_StaticImage_vftable;
 extern dk2ml::Global<uint8_t> GUI_StaticText_vftable;
-extern dk2ml::Global<uint8_t> GUI_Checkbox_vftable;    // the inventory slots
-extern dk2ml::Global<void*> g_fileManager;              // a FileManagerImpl
-extern dk2ml::Global<uint8_t> Roster_m_squads;          // List<Roster::Squad*> (the list itself)
+extern dk2ml::Global<uint8_t> GUI_Checkbox_vftable; // the inventory slots
+extern dk2ml::Global<void*> g_fileManager;          // a FileManagerImpl
+extern dk2ml::Global<uint8_t> Roster_m_squads;      // List<Roster::Squad*> (the list itself)
 
 // --- fields ---
 extern dk2ml::Field<void*> GUIManager_m_pRoot;
 extern dk2ml::Field<void*> GameGUI_m_pCustomizationScreen;
-extern dk2ml::Field<void*> GameGUI_m_pCustomizeSelection;    // the trooper being customized
-extern dk2ml::Field<uint8_t> GameGUI_m_deploySelection;      // sDeploySlot
-extern dk2ml::Field<uint8_t> GameGUI_sDeploySlot_roster;     // unnamed struct
+extern dk2ml::Field<void*> GameGUI_m_pCustomizeSelection;       // the trooper being customized
+extern dk2ml::Field<uint8_t> GameGUI_m_deploySelection;         // sDeploySlot
+extern dk2ml::Field<uint8_t> GameGUI_sDeploySlot_roster;        // unnamed struct
 extern dk2ml::Field<void*> GameGUI_sDeploySlot_roster_pTrooper; // optional: only used to refresh the deploy slot
 
 extern dk2ml::Field<uint8_t> ObjectLibrary_m_equipmentTemplates; // std::unordered_map<unsigned, Equipment_Template*>
-extern dk2ml::Field<uint8_t> Roster_Trooper_unit;            // StaticString<48>
-extern dk2ml::Field<uint8_t> Roster_Trooper_className;       // StaticString<48>
-extern dk2ml::Field<uint8_t> Roster_Trooper_inventory;       // StaticString<48>[Inventory::NUM_VALUES]: equipped names
+extern dk2ml::Field<uint8_t> Roster_Trooper_unit;                // StaticString<48>
+extern dk2ml::Field<uint8_t> Roster_Trooper_className;           // StaticString<48>
+extern dk2ml::Field<uint8_t> Roster_Trooper_inventory; // StaticString<48>[Inventory::NUM_VALUES]: equipped names
 extern dk2ml::TypeSize sizeof_StaticString48;
-extern dk2ml::Field<uint32_t> StaticString48_m_hash;         // 0 = empty
-extern dk2ml::Field<char> StaticString48_m_szString;         // char[]
+extern dk2ml::Field<uint32_t> StaticString48_m_hash; // 0 = empty
+extern dk2ml::Field<char> StaticString48_m_szString; // char[]
 extern dk2ml::Field<uint32_t> HashedString_m_hash;
 
 // portraits (portraits.cpp, picker.cpp)
-extern dk2ml::Field<uint8_t> Roster_Trooper_id;              // sHumanId
-extern dk2ml::Field<char> sHumanId_tex;                      // char[]: the portrait texture path, saved to roster.xml
-extern dk2ml::Field<uint8_t> sHumanId_texHash;               // only used to bound tex
+extern dk2ml::Field<uint8_t> Roster_Trooper_id; // sHumanId
+extern dk2ml::Field<char> sHumanId_tex;         // char[]: the portrait texture path, saved to roster.xml
+extern dk2ml::Field<uint8_t> sHumanId_texHash;  // only used to bound tex
 extern dk2ml::Field<int> sHumanId_gender;
-extern dk2ml::Field<uint8_t> sHumanId_name;                  // StaticString<48>
-extern dk2ml::TypeSize sizeof_Roster_Trooper;                // stride of Squad::roster
-extern dk2ml::Field<uint8_t> ArmyOrg_Unit_name;              // StaticString<48>, the internal name, eg. "Rangers"
-extern dk2ml::Field<const char*> ArmyOrg_Unit_nameUI;        // localization id, eg. "@unit_rangers_name"
-int32_t UnitNameUIOffset();                                  // ArmyOrg_Unit_nameUI, or -1 if unusable (see game.cpp)
+extern dk2ml::Field<uint8_t> sHumanId_name;           // StaticString<48>
+extern dk2ml::TypeSize sizeof_Roster_Trooper;         // stride of Squad::roster
+extern dk2ml::Field<uint8_t> ArmyOrg_Unit_name;       // StaticString<48>, the internal name, eg. "Rangers"
+extern dk2ml::Field<const char*> ArmyOrg_Unit_nameUI; // localization id, eg. "@unit_rangers_name"
+int32_t UnitNameUIOffset();                           // ArmyOrg_Unit_nameUI, or -1 if unusable (see game.cpp)
 extern dk2ml::Field<int> Roster_Squad_numInRoster;
-extern dk2ml::Field<uint8_t> Roster_Squad_roster;            // inline Roster::Trooper[]
-extern dk2ml::Field<uint8_t> Roster_Squad_diedInCampaign;    // the field after the array (bounds the count)
-extern dk2ml::Field<uint8_t> Roster_Squad_name;              // StaticString<32>
+extern dk2ml::Field<uint8_t> Roster_Squad_roster;         // inline Roster::Trooper[]
+extern dk2ml::Field<uint8_t> Roster_Squad_diedInCampaign; // the field after the array (bounds the count)
+extern dk2ml::Field<uint8_t> Roster_Squad_name;           // StaticString<32>
 extern dk2ml::Field<char> StaticString32_m_szString;
-extern dk2ml::Field<void*> List_SquadPtr_m_list;             // List<Roster::Squad *>
+extern dk2ml::Field<void*> List_SquadPtr_m_list; // List<Roster::Squad *>
 extern dk2ml::Field<int> List_SquadPtr_m_elements;
 extern dk2ml::Field<uint8_t> ObjectLibrary_m_humanPortraits; // List<sHumanPortrait>
 extern dk2ml::Field<void*> List_HumanPortrait_m_list;
 extern dk2ml::Field<int> List_HumanPortrait_m_elements;
 extern dk2ml::TypeSize sizeof_sHumanPortrait;
-extern dk2ml::Field<char> sHumanPortrait_tex;                // char[128]
-extern dk2ml::Field<uint32_t> sHumanPortrait_unit;           // hash of the unit name, as StaticString<48>::m_hash
-extern dk2ml::Field<uint32_t> sHumanPortrait_className;      // hash, 0 = any class
+extern dk2ml::Field<char> sHumanPortrait_tex;           // char[128]
+extern dk2ml::Field<uint32_t> sHumanPortrait_unit;      // hash of the unit name, as StaticString<48>::m_hash
+extern dk2ml::Field<uint32_t> sHumanPortrait_className; // hash, 0 = any class
 extern dk2ml::Field<int> sHumanPortrait_gender;
 
-extern dk2ml::Field<int> GUI_Item_m_size;                    // int[2]
-extern dk2ml::Field<float> GUI_Item_m_localOrigin;           // Vector2
+extern dk2ml::Field<int> GUI_Item_m_size;          // int[2]
+extern dk2ml::Field<float> GUI_Item_m_localOrigin; // Vector2
 extern dk2ml::Field<int> GUI_Item_m_alignFlags;
-extern dk2ml::Field<float> GUI_Item_m_alignOffset;           // Vector2: the XML origin of an aligned item
+extern dk2ml::Field<float> GUI_Item_m_alignOffset; // Vector2: the XML origin of an aligned item
 extern dk2ml::Field<bool> GUI_Item_m_bStealFocus;
 extern dk2ml::Field<const char*> HashedString_m_pString;
 extern dk2ml::Field<char*> GUI_StaticText_m_text;
 extern dk2ml::Field<uint8_t> GUI_StaticText_m_textRenderObject; // GUI::sTextRenderObject
-extern dk2ml::Field<uint32_t> GUI_sTextRenderObject_color;   // 0xAARRGGBB
-extern dk2ml::TypeSize sizeof_Equipment_Client;              // stride of the tooltip's equipment array
-extern dk2ml::Field<const void*> Equipment_Client_pItem;     // const Equipment_Template*
-extern dk2ml::Field<uint8_t> GUI_StaticImage_m_renderObject; // an inline RenderObject2D
-extern dk2ml::Field<float> RenderObject2D_scale;             // Vector2: drawn size = size * scale
-extern dk2ml::Field<float> RenderObject2D_size;              // Vector2: the texture's size in pixels
-extern dk2ml::Field<bool> RenderObject2D_bNeedsUpdate;       // rebuild the quad from size/scale
-extern dk2ml::Field<unsigned> RenderObject2D_texture;        // texture id (optional: the action wheel's stock ring)
+extern dk2ml::Field<uint32_t> GUI_sTextRenderObject_color;      // 0xAARRGGBB
+extern dk2ml::TypeSize sizeof_Equipment_Client;                 // stride of the tooltip's equipment array
+extern dk2ml::Field<const void*> Equipment_Client_pItem;        // const Equipment_Template*
+extern dk2ml::Field<uint8_t> GUI_StaticImage_m_renderObject;    // an inline RenderObject2D
+extern dk2ml::Field<float> RenderObject2D_scale;                // Vector2: drawn size = size * scale
+extern dk2ml::Field<float> RenderObject2D_size;                 // Vector2: the texture's size in pixels
+extern dk2ml::Field<bool> RenderObject2D_bNeedsUpdate;          // rebuild the quad from size/scale
+extern dk2ml::Field<unsigned> RenderObject2D_texture;           // texture id (optional: the action wheel's stock ring)
 extern dk2ml::TypeSize sizeof_RenderObject2D;
-extern dk2ml::Field<void*> GUI_Checkbox_m_pButtons;          // GUI::Button*[2]: the unchecked / checked state
-extern dk2ml::Field<uint8_t> GUI_Button_m_renderObjects;     // RenderObject2D[3]: normal / hover / click
+extern dk2ml::Field<void*> GUI_Checkbox_m_pButtons;      // GUI::Button*[2]: the unchecked / checked state
+extern dk2ml::Field<uint8_t> GUI_Button_m_renderObjects; // RenderObject2D[3]: normal / hover / click
 
-
-extern dk2ml::Field<int> Equipment_Template_type;            // EquipmentType::eType
-extern dk2ml::Field<uint8_t> Equipment_Template_name;        // HashedString: the template name binds refer to
-extern dk2ml::Field<const char*> Equipment_Template_tooltip; // the game skips items without one
+extern dk2ml::Field<int> Equipment_Template_type;             // EquipmentType::eType
+extern dk2ml::Field<uint8_t> Equipment_Template_name;         // HashedString: the template name binds refer to
+extern dk2ml::Field<const char*> Equipment_Template_tooltip;  // the game skips items without one
 extern dk2ml::Field<const char*> Equipment_Template_guiImage; // the list icon, eg. data/models/weapons/m4_ui.dds
-extern dk2ml::Field<uint8_t> Equipment_Template_category;    // HashedString, eg. "rifle"; firearms only
+extern dk2ml::Field<uint8_t> Equipment_Template_category;     // HashedString, eg. "rifle"; firearms only
 extern dk2ml::Field<const char*> Equipment_Template_inventoryBinding; // the slot, eg. "PrimaryWeapon"
 // EqpFirearm_Template::suppressedSwitch, char*: the other half of a weapon's suppressed / unsuppressed pair (the
 // muzzle slot equips the "_Sup" firearm). Optional.
 extern dk2ml::Field<const char*> EqpFirearm_Template_suppressedSwitch;
-int32_t SuppressedSwitchOffset();                            // it, or -1 if missing or unusable (see game.cpp)
+int32_t SuppressedSwitchOffset(); // it, or -1 if missing or unusable (see game.cpp)
 // EqpFirearm_Template::suppressedImg, char* (1.14+): a suppressed variant's list icon (the silencer attachment
 // picture); the stock equipment list shows it instead of guiImage when set. Optional.
 extern dk2ml::Field<const char*> EqpFirearm_Template_suppressedImg;
-int32_t SuppressedImgOffset();                               // it, or -1 if missing or unusable (see game.cpp)
+int32_t SuppressedImgOffset(); // it, or -1 if missing or unusable (see game.cpp)
 // EqpFirearm_Template::szCaliberInfo, char*: the <Params caliberInfoText> localization key, eg.
 // "@firearm_caliber_9x19_name". Splits pistol-calibre rifles into SMGS. Optional.
 extern dk2ml::Field<const char*> EqpFirearm_Template_szCaliberInfo;
-int32_t CaliberInfoOffset();                                 // it, or -1 if missing or unusable (see game.cpp)
+int32_t CaliberInfoOffset(); // it, or -1 if missing or unusable (see game.cpp)
 // An Equipment_Template is a ModifiableParamsList (base at +0): its <ModifiableParams> attributes as a List of
-// {StaticString<32> name, float val}, eg. roundsPerMagazine, accuracyStart. All optional, see ParamsUsable.
-extern dk2ml::Field<uint8_t> ModifiableParamsList_params;    // List<ModifiableParamsList::sValue>
-extern dk2ml::Field<void*> List_sValue_m_list;               // sValue[]
+// {StaticString<32> name, float val}, eg. roundsPerMagazine, accuracyStart. All optional: game.cpp checks the layout.
+extern dk2ml::Field<uint8_t> ModifiableParamsList_params; // List<ModifiableParamsList::sValue>
+extern dk2ml::Field<void*> List_sValue_m_list;            // sValue[]
 extern dk2ml::Field<int> List_sValue_m_elements;
 extern dk2ml::TypeSize sizeof_sValue;
-extern dk2ml::Field<uint8_t> sValue_name;                    // StaticString<32>
+extern dk2ml::Field<uint8_t> sValue_name; // StaticString<32>
 extern dk2ml::Field<float> sValue_val;
-bool ParamsUsable();                                         // names resolved and the layout looks right (see Resolve)
-// The template's <ModifiableParams> value called `name`, or `fallback` if it has none or ParamsUsable() is false.
+// The template's <ModifiableParams> value called `name`, or `fallback` if it has none or the list isn't usable.
 float ModifiableParam(const void* tmpl, const char* name, float fallback);
 // FNV-1a: the game's HashedString hash, and StaticString<48>::m_hash of a non-empty string (0 for "")
 unsigned Hash(const char* s);
@@ -219,14 +217,14 @@ void SaveAndRefresh(void* trooper);
 void OnCustomizeTrooperSelected(const void* trooper);
 
 // campaign cards (campaigns/cards.cpp); all optional, see CampaignCardsUsable
-extern dk2ml::Global<uint8_t> g_campaignHistory;             // List<CampaignHistory> (the list itself): finished runs
-extern dk2ml::Field<int> List_CampaignHistory_m_size;        // capacity
-extern dk2ml::Field<void*> List_CampaignHistory_m_list;      // CampaignHistory[]
+extern dk2ml::Global<uint8_t> g_campaignHistory;        // List<CampaignHistory> (the list itself): finished runs
+extern dk2ml::Field<int> List_CampaignHistory_m_size;   // capacity
+extern dk2ml::Field<void*> List_CampaignHistory_m_list; // CampaignHistory[]
 extern dk2ml::Field<int> List_CampaignHistory_m_elements;
 extern dk2ml::TypeSize sizeof_CampaignHistory;
-extern dk2ml::Field<char> CampaignHistory_fileName;          // char[128], eg. "data/campaigns/operation_kerak.xml"
-extern dk2ml::Field<char> CampaignHistory_squadName;         // char[32], Roster::Squad::name when the run ended
-extern dk2ml::Field<char> CampaignDef_medalImage;            // char[128], may be empty
+extern dk2ml::Field<char> CampaignHistory_fileName;  // char[128], eg. "data/campaigns/operation_kerak.xml"
+extern dk2ml::Field<char> CampaignHistory_squadName; // char[32], Roster::Squad::name when the run ended
+extern dk2ml::Field<char> CampaignDef_medalImage;    // char[128], may be empty
 // The campaign cards' names resolved and their layout looks right (else the feature is off; logged in Resolve).
 bool CampaignCardsUsable();
 
@@ -235,8 +233,8 @@ bool CampaignCardsUsable();
 // it); Enter, Esc or a click elsewhere set it back to UNFOCUSED.
 extern dk2ml::Fn<void(void* box, int state)> GUI_Editbox_SetState;
 extern dk2ml::Fn<void(void* box, const char* format, const char* arg)> GUI_Editbox_SetText_varg; // printf-style
-extern dk2ml::Field<int> GUI_Editbox_m_state;                // eEditboxState
-extern dk2ml::Field<char*> GUI_Editbox_m_text;               // the typed text (UTF-8)
+extern dk2ml::Field<int> GUI_Editbox_m_state;                                                    // eEditboxState
+extern dk2ml::Field<char*> GUI_Editbox_m_text; // the typed text (UTF-8)
 extern dk2ml::Enum Editbox_STATE_FOCUSED;
 extern dk2ml::Enum Editbox_STATE_UNFOCUSED;
 // The Editbox names resolved and their layout looks right (else loadouts can't be renamed; logged in Resolve).
@@ -259,21 +257,21 @@ extern dk2ml::Fn<void(const void* list, void* out)> Inventory_MapRandomInventory
 bool StartingLoadoutUsable();
 
 // --- enum values ---
-extern dk2ml::Enum EVENT_SCROLL_DOWN;         // GUI::Item::eItemEventType: mouse wheel over the item
+extern dk2ml::Enum EVENT_SCROLL_DOWN; // GUI::Item::eItemEventType: mouse wheel over the item
 extern dk2ml::Enum EVENT_SCROLL_UP;
 extern dk2ml::Enum EVENT_CURSOR_DOWN;
-extern dk2ml::Enum EVENT_DRAG;                // cursor moved while pressed on the item
-extern dk2ml::Enum EVENT_CURSOR_HOVER;        // XML OnHover
-extern dk2ml::Enum EVENT_CURSOR_HOVER_END;    // XML OnHoverEnd
-extern dk2ml::Enum EVENT_CLICK;               // XML OnClick
-extern dk2ml::Enum GUI_GAME_CUSTOMIZE_BACK;   // GUI::Events::eEventType: Esc, background click, BACK
+extern dk2ml::Enum EVENT_DRAG;              // cursor moved while pressed on the item
+extern dk2ml::Enum EVENT_CURSOR_HOVER;      // XML OnHover
+extern dk2ml::Enum EVENT_CURSOR_HOVER_END;  // XML OnHoverEnd
+extern dk2ml::Enum EVENT_CLICK;             // XML OnClick
+extern dk2ml::Enum GUI_GAME_CUSTOMIZE_BACK; // GUI::Events::eEventType: Esc, background click, BACK
 extern dk2ml::Enum GUI_GAME_CUSTOMIZE_OPENED;
 extern dk2ml::Enum GUI_GAME_CUSTOMIZE_CLOSED;
 extern dk2ml::Enum EquipmentType_FIREARM;
-extern dk2ml::Enum EquipmentType_EMPTY;       // the "nothing" entry of a slot
+extern dk2ml::Enum EquipmentType_EMPTY; // the "nothing" entry of a slot
 extern dk2ml::Enum Inventory_NUM_VALUES;
-extern dk2ml::Enum Inventory_UTILITY_POUCH1;  // UTILITY_POUCH1 .. SUPPORT_GEAR3: bindings matched as substrings
-extern dk2ml::Enum Inventory_SUPPORT_GEAR3;   //   ("UtilityPouch" items go in UtilityPouch1 and 2)
+extern dk2ml::Enum Inventory_UTILITY_POUCH1; // UTILITY_POUCH1 .. SUPPORT_GEAR3: bindings matched as substrings
+extern dk2ml::Enum Inventory_SUPPORT_GEAR3;  //   ("UtilityPouch" items go in UtilityPouch1 and 2)
 // weapon scope/ammo/muzzle slots and HELMET_NVG: the game shows/hides those itself
 constexpr int kGameManagedSlots = 7;
 extern dk2ml::Enum Inventory_GameManaged[kGameManagedSlots];
@@ -282,12 +280,31 @@ extern dk2ml::Enum Inventory_GameManaged[kGameManagedSlots];
 // missing or wrong) if the plugin can't work.
 bool Resolve();
 
-inline void* GameGUI() { return *g_pGameGUI; }
-inline void* ObjectLibrary() { return *g_pObjectLibrary; }
+inline void* GameGUI()
+{
+    return *g_pGameGUI;
+}
+inline void* ObjectLibrary()
+{
+    return *g_pObjectLibrary;
+}
 inline void* GuiRoot()
 {
     void* manager = *g_pGUIManager;
     return manager ? GUIManager_m_pRoot(manager) : nullptr;
+}
+// The Customization screen (GameGUI::m_pCustomizationScreen), or null before the game's GUI exists.
+inline void* CustomizationScreen()
+{
+    void* gameGUI = GameGUI();
+    return gameGUI ? GameGUI_m_pCustomizationScreen(gameGUI) : nullptr;
+}
+// The trooper being customized (GameGUI::m_pCustomizeSelection, a Roster::Trooper*), or null. Only meaningful while
+// the Customization screen is shown: the game leaves it stale after the screen closes.
+inline void* CustomizeSelection()
+{
+    void* gameGUI = GameGUI();
+    return gameGUI ? GameGUI_m_pCustomizeSelection(gameGUI) : nullptr;
 }
 
 } // namespace game

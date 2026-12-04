@@ -10,16 +10,14 @@
 namespace scroll {
 
 // Whether row `i` is a scroll stop: a card row, or a header not followed by a card row.
-template <typename Rows>
-bool IsStop(const Rows& rows, int i)
+template <typename Rows> bool IsStop(const Rows& rows, int i)
 {
     int size = static_cast<int>(rows.size());
     return !rows[i].header || i + 1 >= size || rows[i + 1].header;
 }
 
 // The stop at `top`: a header row followed by its group's first card row becomes that row.
-template <typename Rows>
-int Stop(const Rows& rows, int top)
+template <typename Rows> int Stop(const Rows& rows, int top)
 {
     int size = static_cast<int>(rows.size());
     if (top >= 0 && top < size && !IsStop(rows, top))
@@ -28,8 +26,7 @@ int Stop(const Rows& rows, int top)
 }
 
 // `cardRows` stops down (positive) or up (negative) from `top`, skipping headers that aren't stops; stops at either end.
-template <typename Rows>
-int Step(const Rows& rows, int top, int cardRows)
+template <typename Rows> int Step(const Rows& rows, int top, int cardRows)
 {
     int size = static_cast<int>(rows.size());
     int dir = cardRows < 0 ? -1 : 1;

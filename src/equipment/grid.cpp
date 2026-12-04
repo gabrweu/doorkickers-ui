@@ -39,11 +39,11 @@ namespace {
 
 constexpr const char* kRoot = "#dk2ml_ep_root";
 constexpr const char* kGrid = "#dk2ml_ep_grid";
-constexpr const char* kCellTemplate = "#dk2ml_ep_cell_template"; // wide (weapons)
-constexpr const char* kTileTemplate = "#dk2ml_ep_tile_template"; // square (everything else); optional
+constexpr const char* kCellTemplate = "#dk2ml_ep_cell_template";   // wide (weapons)
+constexpr const char* kTileTemplate = "#dk2ml_ep_tile_template";   // square (everything else); optional
 constexpr const char* kCell3Template = "#dk2ml_ep_cell3_template"; // weapons, 3 per row, icon only; optional
 constexpr const char* kCell4Template = "#dk2ml_ep_cell4_template"; // weapons, 4 per row, icon only; optional
-constexpr const char* kCellIconBox = "#dk2ml_ep_cell_iconbox"; // the area the icon is fitted into
+constexpr const char* kCellIconBox = "#dk2ml_ep_cell_iconbox";     // the area the icon is fitted into
 constexpr const char* kCellImage = "#dk2ml_ep_cell_img";
 constexpr const char* kCellName = "#dk2ml_ep_cell_name";
 constexpr const char* kCellId = "#id"; // the name the game's own list code looks for
@@ -53,7 +53,7 @@ constexpr const char* kCellStars = "#dk2ml_ep_cell_stars";
 constexpr const char* kCellHonors = "#dk2ml_ep_cell_bh";
 constexpr const char* kCellCost = "#dk2ml_ep_cell_cost";
 constexpr const char* kCellUsed = "#dk2ml_ep_cell_used"; // a squadmate has it equipped
-constexpr const char* kUsedBy = "#dk2ml_ep_usedby";       // hover pop-up: who
+constexpr const char* kUsedBy = "#dk2ml_ep_usedby";      // hover pop-up: who
 constexpr const char* kUsedByText = "#dk2ml_ep_usedby_text";
 constexpr const char* kUsedByTitle = "#dk2ml_ep_usedby_title";
 constexpr const char* kUsedByImage = "#dk2ml_ep_usedby_img";
@@ -73,7 +73,6 @@ constexpr const char* kStockDetails = "#equipment_details_panel";
 constexpr float kCellGap = 8;
 constexpr float kHeaderGap = 4;
 constexpr int kWheelRows = 1; // card rows per mouse wheel notch (headers don't count: scroll.h)
-constexpr int32_t kSizeY = sizeof(int); // GUI::Item::m_size is int[2] {x, y}
 
 // A cell layout: its template, and one screen of cells cloned from it (once per GUI load, on first use).
 struct Layout {
@@ -82,11 +81,12 @@ struct Layout {
     gui::TextFit fit;           // the name label's measured line heights (gui::SetTextFitted)
     float iconMaxScale = 0;     // the template icon's XML scale: icons are never drawn larger than that
     std::vector<void*> cells;   // cols per cell-row slot, row by row
+    std::vector<void*> pending; // clones made so far while cloning was failing (EnsureCells)
     std::vector<int> cellEntry; // entry index each cell shows, -1 if hidden
     std::vector<float> cellY;   // each cell's current y origin (only re-set when it changes)
     std::vector<float> colX;
     int cols = 0;
-    float cellPitch = 0;        // a cell row's height, gap included
+    float cellPitch = 0; // a cell row's height, gap included
 };
 
 Layout g_layouts[] = {
@@ -117,13 +117,14 @@ void* g_grid = nullptr;
 void* g_headerTemplate = nullptr;
 void* g_track = nullptr;
 void* g_thumb = nullptr;
-void* g_stockList = nullptr;          // the stock list we sit next to
-std::vector<void*> g_hiddenStock;     // stock items we hid (the list and its scroll arrows), shown again when inactive
-void* g_usedBy = nullptr; // the "used by" pop-up (optional), moved into the grid above the cells
-void* g_more = nullptr;   // the "more below" hint (optional), moved into the grid
-size_t g_moreCount = SIZE_MAX; // the count its text shows (SIZE_MAX: not set yet)
+void* g_stockList = nullptr;      // the stock list we sit next to
+std::vector<void*> g_hiddenStock; // stock items we hid (the list and its scroll arrows), shown again when inactive
+void* g_usedBy = nullptr;         // the "used by" pop-up (optional), moved into the grid above the cells
+void* g_more = nullptr;           // the "more below" hint (optional), moved into the grid
+size_t g_moreCount = SIZE_MAX;    // the count its text shows (SIZE_MAX: not set yet)
 bool g_active = false;
 bool g_loggedNoTemplates = false;
+bool g_loggedNoSize = false; // a template or the grid without a size (logged once per GUI)
 
 std::vector<void*> g_headers; // header slots, shared by the layouts
 std::vector<float> g_headerY;
@@ -199,7 +200,7 @@ float ThumbSpan()
 {
     if (!g_track || !g_thumb)
         return 0;
-    return static_cast<float>(dk2ml::At<int>(g_track, game::GUI_Item_m_size.Offset() + kSizeY) - dk2ml::At<int>(g_thumb, game::GUI_Item_m_size.Offset() + kSizeY));
+    return static_cast<float>(gui::SizeY(g_track) - gui::SizeY(g_thumb));
 }
 
 // Clones the header slots into the grid, once (and again after a GUI reload). Enough for a screen of nothing but
@@ -208,14 +209,14 @@ bool EnsureHeaders()
 {
     if (!g_headers.empty())
         return true;
-    const int* gridSize = &dk2ml::At<int>(g_grid, game::GUI_Item_m_size.Offset());
-    const int* headerSize = &dk2ml::At<int>(g_headerTemplate, game::GUI_Item_m_size.Offset());
-    if (gridSize[0] <= 0 || gridSize[1] <= 0 || headerSize[1] <= 0) {
-        game::api->Log("gui/equipment_picker.xml: the grid and header template need a size");
+    if (gui::SizeX(g_grid) <= 0 || gui::SizeY(g_grid) <= 0 || gui::SizeY(g_headerTemplate) <= 0) {
+        if (!g_loggedNoSize)
+            game::api->Log("gui/equipment_picker.xml: the grid and header template need a size");
+        g_loggedNoSize = true;
         return false;
     }
-    g_gridH = static_cast<float>(gridSize[1]);
-    g_headerPitch = headerSize[1] + kHeaderGap;
+    g_gridH = static_cast<float>(gui::SizeY(g_grid));
+    g_headerPitch = gui::SizeY(g_headerTemplate) + kHeaderGap;
     int headers = static_cast<int>(g_gridH / g_headerPitch) + 1;
     void* root = game::GuiRoot();
     for (int i = 0; i < headers; i++) {
@@ -233,42 +234,41 @@ bool EnsureHeaders()
 }
 
 // Clones one screen of a layout's cells into the grid, the first time the layout is used (and again after a GUI
-// reload). Cells get their x origin here; y is set as rows are shown.
+// reload). Cells get their x origin here; y is set as rows are shown. Clones made before a failed one are kept in
+// `pending` and the next call carries on from there (nothing deletes GUI items, so they'd be left in the grid).
 bool EnsureCells(Layout& layout)
 {
     if (!layout.cells.empty())
         return true;
     if (!layout.tmpl)
         return false;
-    const int* gridSize = &dk2ml::At<int>(g_grid, game::GUI_Item_m_size.Offset());
-    const int* cellSize = &dk2ml::At<int>(layout.tmpl, game::GUI_Item_m_size.Offset());
-    if (cellSize[0] <= 0 || cellSize[1] <= 0) {
-        game::api->Log("gui/equipment_picker.xml: %s needs a size", layout.templateName);
+    if (gui::SizeX(layout.tmpl) <= 0 || gui::SizeY(layout.tmpl) <= 0) {
+        if (!g_loggedNoSize)
+            game::api->Log("gui/equipment_picker.xml: %s needs a size", layout.templateName);
+        g_loggedNoSize = true;
         return false;
     }
-    float pitchX = cellSize[0] + kCellGap;
-    float pitchY = cellSize[1] + kCellGap;
-    int cols = std::max(1, static_cast<int>((gridSize[0] + kCellGap) / pitchX));
+    float pitchX = gui::SizeX(layout.tmpl) + kCellGap;
+    float pitchY = gui::SizeY(layout.tmpl) + kCellGap;
+    int cols = std::max(1, static_cast<int>((gui::SizeX(g_grid) + kCellGap) / pitchX));
     int cellRows = std::max(1, static_cast<int>((g_gridH + kCellGap) / pitchY));
 
     void* root = game::GuiRoot();
-    std::vector<void*> cells;
-    for (int i = 0; i < cols * cellRows; i++) {
+    std::vector<void*>& cells = layout.pending;
+    while (static_cast<int>(cells.size()) < cols * cellRows) {
         void* cell = game::GUI_Button_CloneInternal(layout.tmpl);
-        if (!cell)
-            break;
+        if (!cell) {
+            game::api->Log("couldn't clone %s (%zu of %d cells)", layout.templateName, cells.size(), cols * cellRows);
+            return false; // the clones so far stay in the grid, hidden, for the next try
+        }
         // what the game does for its own cloned list items: re-resolve action targets, drop the template's name
         game::GUI_Button_UpdatePointerReferences(cell, cell, root);
         game::GUI_Item_SetName(cell, nullptr);
         gui::AddChild(g_grid, cell);
         cells.push_back(cell); // stays hidden (cloned from the hidden template) until ShowRows
     }
-    if (static_cast<int>(cells.size()) < cols) {
-        game::api->Log("couldn't clone %s", layout.templateName);
-        return false; // the clones stay in the grid, hidden; try again next time
-    }
-    cells.resize(cells.size() / cols * cols); // whole rows only
     layout.cells = std::move(cells);
+    cells.clear();
     layout.cols = cols;
     layout.cellPitch = pitchY;
     layout.colX.clear();
@@ -276,7 +276,8 @@ bool EnsureCells(Layout& layout)
         layout.colX.push_back(-cols * pitchX / 2 + pitchX / 2 + col * pitchX); // centered as a block
     layout.cellEntry.assign(layout.cells.size(), -1);
     layout.cellY.assign(layout.cells.size(), NAN);
-    game::api->Log("%s: %d columns, %d cell rows", layout.templateName, cols, static_cast<int>(layout.cells.size()) / cols);
+    game::api->Log("%s: %d columns, %d cell rows", layout.templateName, cols,
+                   static_cast<int>(layout.cells.size()) / cols);
     return true;
 }
 
@@ -312,8 +313,8 @@ void FitIcon(void* cell, void* image)
     void* box = gui::Find(cell, kCellIconBox);
     if (!box)
         return;
-    const int* boxSize = &dk2ml::At<int>(box, game::GUI_Item_m_size.Offset());
-    gui::FitImage(image, static_cast<float>(boxSize[0]), static_cast<float>(boxSize[1]), g_layout->iconMaxScale);
+    gui::FitImage(image, static_cast<float>(gui::SizeX(box)), static_cast<float>(gui::SizeY(box)),
+                  g_layout->iconMaxScale);
 }
 
 void FillCell(int cellIndex, size_t entry, bool force)
@@ -365,7 +366,7 @@ void ShowHeader(int slot, size_t group, float y)
 
 float MoreHeight()
 {
-    return g_more ? static_cast<float>(dk2ml::At<int>(g_more, game::GUI_Item_m_size.Offset() + kSizeY)) : 0;
+    return static_cast<float>(gui::SizeY(g_more));
 }
 
 // The first row from `top` that doesn't fit in `height` (from the grid's top): a sticky header first, then whole rows
@@ -418,19 +419,26 @@ void ShowMore(size_t end)
     gui::ShowIf(g_more, true);
 }
 
+// The first row from `top` not shown on its screen: if some don't fit, the bottom stays free for "MORE BELOW", and the
+// screen doesn't end on a header whose cards didn't fit (its group waits for the scroll; a collapsed group's header
+// has none, so it may end the screen).
+size_t ScreenEnd(int top)
+{
+    size_t end = VisibleEnd(top, g_gridH);
+    if (end < g_rows.size() && MoreHeight() > 0)
+        end = VisibleEnd(top, g_gridH - MoreHeight() - kCellGap);
+    while (end > static_cast<size_t>(top) + 1 && end < g_rows.size() && g_rows[end - 1].header && !g_rows[end].header)
+        end--;
+    return end;
+}
+
 // Shows rows from g_top, placed top to bottom. force: re-skin every cell (the entries changed), not just the ones
 // that now show a different entry.
 void ShowRows(bool force)
 {
     g_top = scroll::Stop(g_rows, std::clamp(g_top, 0, MaxTop()));
     Layout& l = *g_layout;
-    // which rows: if some don't fit, keep the bottom free for "MORE BELOW", and don't end on a header whose cards
-    // didn't fit (its group waits for the scroll; a collapsed group's header has none, so it may end the screen)
-    size_t end = VisibleEnd(g_top, g_gridH);
-    if (end < g_rows.size() && MoreHeight() > 0)
-        end = VisibleEnd(g_top, g_gridH - MoreHeight() - kCellGap);
-    while (end > static_cast<size_t>(g_top) + 1 && end < g_rows.size() && g_rows[end - 1].header && !g_rows[end].header)
-        end--;
+    size_t end = ScreenEnd(g_top);
 
     float y = g_gridH / 2; // top edge; origins are relative to the grid's center, +y up
     int header = 0, cellRow = 0;
@@ -508,7 +516,7 @@ void BuildRows()
     }
 }
 
-// The first row: 0 if the equipped item is on the first screen, else its row (under its sticky header), or its
+// The first row: 0 if the equipped item is on the first screen (as ShowRows shows it), else its row (under its sticky header), or its
 // group's header if that group is collapsed.
 int InitialTop()
 {
@@ -524,10 +532,7 @@ int InitialTop()
         for (size_t i = first; i < first + count; i++) {
             if (!g_list.entries[i].equipped)
                 continue;
-            float h = 0;
-            for (size_t k = 0; k <= r; k++)
-                h += Height(g_rows[k]);
-            return h <= g_gridH + kCellGap ? 0 : static_cast<int>(r);
+            return r < ScreenEnd(0) ? 0 : static_cast<int>(r); // shown from the top as it is
         }
     }
     return 0;
@@ -562,8 +567,8 @@ void Activate(void* stockList)
     HideStock(stockList);
     // the stock list's scroll arrows: unnamed stealFocus buttons beside it (they'd scroll the hidden list)
     for (void* sibling : gui::Children(gui::Parent(stockList))) {
-        if (gui::IsA(sibling, game::GUI_Button_vftable.Address()) && dk2ml::At<bool>(sibling, game::GUI_Item_m_bStealFocus.Offset()) &&
-            !*gui::Name(sibling))
+        if (gui::IsA(sibling, game::GUI_Button_vftable.Address()) &&
+            dk2ml::At<bool>(sibling, game::GUI_Item_m_bStealFocus.Offset()) && !*gui::Name(sibling))
             HideStock(sibling);
     }
     game::GUI_Item_Show(g_root);
@@ -577,9 +582,7 @@ void ShowUsedBy(void* cell);
 
 void OnCellHover(void* item, float, float, void*)
 {
-    void* gameGUI = game::GameGUI();
-    void* screen = gameGUI ? dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizationScreen.Offset()) : nullptr;
-    gui::ShowIf(gui::Find(screen, kStockDetails), true);
+    gui::ShowIf(gui::Find(game::CustomizationScreen(), kStockDetails), true);
     ShowUsedBy(item);
 }
 
@@ -593,12 +596,12 @@ void OnCellHoverEnd(void*, float, float, void*)
 // (that would end the hover), kept within the grid's height.
 namespace usedby {
 
-constexpr float kPad = 12;       // above the icon / title, below the names
-constexpr float kIconH = 64;     // the icon's box (200 x 64)
+constexpr float kPad = 12;   // above the icon / title, below the names
+constexpr float kIconH = 64; // the icon's box (200 x 64)
 constexpr float kIconW = 200;
 constexpr float kIconMaxScale = 0.6f;
-constexpr float kTitleH = 30;    // title line + gap to the names
-constexpr float kBorder = 2;     // the orange frame around the fill
+constexpr float kTitleH = 30; // title line + gap to the names
+constexpr float kBorder = 2;  // the orange frame around the fill
 
 // The names, as many as fit in maxH, the rest as "+N MORE". Returns the text's height.
 float SetNames(void* text, const std::vector<std::string>& names, float maxH)
@@ -659,20 +662,19 @@ void ShowUsedBy(void* cell)
     float h = std::ceil(textY + SetNames(text, e.usedBy, maxText) + kPad);
 
     // the pop-up and its backgrounds at that height, then everything re-placed from the new top
-    int* size = &dk2ml::At<int>(g_usedBy, game::GUI_Item_m_size.Offset());
-    size[1] = static_cast<int>(h);
+    gui::SetSize(g_usedBy, -1, static_cast<int>(h));
     gui::StretchTo(gui::Find(g_usedBy, kUsedByBorder), 0, h + 2 * kBorder);
     gui::StretchTo(gui::Find(g_usedBy, kUsedByBg), 0, h);
     if (icon)
         gui::SetOrigin(image, 0, h / 2 - kPad - kIconH / 2); // not aligned: from the pop-up's center
     if (title)
-        gui::SetOrigin(title, 0, -titleY);                   // align="t": from the top
+        gui::SetOrigin(title, 0, -titleY); // align="t": from the top
     gui::SetOrigin(text, 0, -textY);
 
-    float cellW = static_cast<float>(dk2ml::At<int>(l.tmpl, game::GUI_Item_m_size.Offset()));
+    float cellW = static_cast<float>(gui::SizeX(l.tmpl));
     float x = l.colX[index % l.cols];
-    float dx = cellW / 2 + kCellGap + size[0] / 2.0f;
-    float yMax = std::max(0.0f, (g_gridH - size[1]) / 2.0f);
+    float dx = cellW / 2 + kCellGap + gui::SizeX(g_usedBy) / 2.0f;
+    float yMax = std::max(0.0f, (g_gridH - gui::SizeY(g_usedBy)) / 2.0f);
     gui::SetOrigin(g_usedBy, x < 0 ? x + dx : x - dx, std::clamp(l.cellY[index], -yMax, yMax));
     game::GUI_Item_Show(g_usedBy);
 }
@@ -767,7 +769,8 @@ bool Attach(void* stockList)
     void* headerTemplate = gui::Find(root, kHeaderTemplate);
     if (!grid || !templates[0] || !headerTemplate) {
         if (!g_loggedNoTemplates)
-            game::api->Log("gui/equipment_picker.xml: needs %s with %s, a Button %s and %s", kRoot, kGrid, kCellTemplate, kHeaderTemplate);
+            game::api->Log("gui/equipment_picker.xml: needs %s with %s, a Button %s and %s", kRoot, kGrid,
+                           kCellTemplate, kHeaderTemplate);
         g_loggedNoTemplates = true;
         return false;
     }
@@ -795,6 +798,7 @@ bool Attach(void* stockList)
             Layout& l = g_layouts[i];
             l.tmpl = templates[i];
             l.cells.clear();
+            l.pending.clear();
             l.cellEntry.clear();
             l.cellY.clear();
             l.fit = {}; // the XML may have changed the label
@@ -803,7 +807,8 @@ bool Attach(void* stockList)
             // the template's icon is never re-skinned, so its scale is still the one from the XML
             void* icon = gui::Find(l.tmpl, kCellImage);
             l.iconMaxScale = gui::IsA(icon, game::GUI_StaticImage_vftable.Address())
-                                 ? dk2ml::At<float>(icon, game::GUI_StaticImage_m_renderObject.Offset() + game::RenderObject2D_scale.Offset())
+                                 ? dk2ml::At<float>(icon, game::GUI_StaticImage_m_renderObject.Offset() +
+                                                              game::RenderObject2D_scale.Offset())
                                  : 0;
             // the template's callbacks are copied into every clone
             gui::SetCallback(l.tmpl, game::EVENT_CURSOR_HOVER.Get(), OnCellHover);
@@ -838,7 +843,8 @@ bool Attach(void* stockList)
         // list gets the grid moved along with it
         const float* stockOrigin = &dk2ml::At<float>(stockList, game::GUI_Item_m_localOrigin.Offset());
         const float* origin = &dk2ml::At<float>(root, game::GUI_Item_m_localOrigin.Offset());
-        bool sameAlign = dk2ml::At<unsigned>(stockList, game::GUI_Item_m_alignFlags.Offset()) == dk2ml::At<unsigned>(root, game::GUI_Item_m_alignFlags.Offset());
+        bool sameAlign = dk2ml::At<unsigned>(stockList, game::GUI_Item_m_alignFlags.Offset()) ==
+                         dk2ml::At<unsigned>(root, game::GUI_Item_m_alignFlags.Offset());
         if (sameAlign && (stockOrigin[0] != origin[0] || stockOrigin[1] != origin[1])) {
             gui::SetOrigin(root, stockOrigin[0], stockOrigin[1]);
             game::api->Log("stock list moved (by a UI mod?): grid placed at %.0f %.0f", stockOrigin[0], stockOrigin[1]);
@@ -855,10 +861,8 @@ void Grid_OnListInit(void* list)
         Deactivate(); // the stock list, as without the mod
         return;
     }
-    void* gameGUI = game::GameGUI();
-    void* screen = gameGUI ? dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizationScreen.Offset()) : nullptr;
     // ItemList::Init runs for every list in the game (mission select, mods, ...); only the equipment list matters
-    void* stockList = gui::Find(gui::Find(screen, kStockPanel), kStockList);
+    void* stockList = gui::Find(gui::Find(game::CustomizationScreen(), kStockPanel), kStockList);
     if (!list || list != stockList)
         return;
     if (!Attach(stockList))
@@ -881,7 +885,7 @@ void Grid_OnListInit(void* list)
         HideCells(*g_layout);
     g_layout = layout;
     if (g_settings.squadUsage)
-        entries::MarkSquadUse(read, dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizeSelection.Offset()));
+        entries::MarkSquadUse(read, game::CustomizeSelection());
     g_list = std::move(read);
     if (g_usedBy) {
         gui::AddChild(g_grid, g_usedBy); // last: drawn above the cells (cloned into the grid before it)
@@ -913,9 +917,11 @@ void Grid_OnGuiLoaded()
     g_headerGroup.clear();
     g_hiddenStock.clear();
     g_active = false;
+    g_loggedNoSize = false;
     for (Layout& l : g_layouts) {
         l.tmpl = nullptr;
         l.cells.clear();
+        l.pending.clear();
         l.cellEntry.clear();
         l.cellY.clear();
     }

@@ -15,13 +15,15 @@ int Steps(const void* trooper);
 
 struct Undone {
     bool done = false;    // there was a step
-    std::string label;    // what was undone, eg. "Loaded team GUNS 2"
+    std::string label;    // what was undone, eg. "Loaded team loadout 2"
     std::string restored; // eg. "GUNS back to HK416D 10.5 Suppressed / Glock 19" ("" if nothing needed changing)
     int changed = 0;      // slots written
     int skipped = 0;      // items the operator can't use any more, left as they are
     int locked = 0;       // locked slots (with their attachments) left as they are
+    bool blocked = false; // locks kept every change: nothing undone, the step is still there
 };
-// Puts the gear from before the last step back (doesn't save or refresh: the caller does, if changed).
+// Puts the gear from before the last step back (doesn't save or refresh: the caller does, if changed). A step whose
+// changes are all in locked slots stays, so it can be undone once they're unlocked.
 Undone Undo(void* trooper);
 
 } // namespace loadouts::history

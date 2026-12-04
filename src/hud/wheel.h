@@ -3,8 +3,9 @@
 #pragma once
 
 // GameGUI::OpenWaypointMenu(wp, type) just ran. After an open with a second page (a "more" button showing), builds
-// the other page too and merges both onto the wheel.
-void Wheel_OnOpened(const void* wp, int type);
+// the other page too and merges both onto the wheel. (Which page this open built is read from the "more" buttons,
+// not from its type.)
+void Wheel_OnOpened(const void* wp);
 // GameGUI::WaypointMenu_OnEvent(eventId, params) is about to run: a click on a target-page button gets the target
 // that page was built for.
 void Wheel_OnEvent(int eventId, const void* params);

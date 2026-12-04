@@ -31,7 +31,7 @@ constexpr const char* kRow = "#dk2ml_tt_gear";
 constexpr const char* kName = "#dk2ml_tt_name";
 constexpr const char* kPanel = "#InvArmorHelmet";
 constexpr const char* kSlots[] = {"SupportGear2", "SupportGear3"}; // Inventory::GetNameForEnum names
-constexpr float kIconBox = 80;     // fits the 88 px circle
+constexpr float kIconBox = 80;                                     // fits the 88 px circle
 constexpr float kIconMaxScale = 0.45f;
 
 struct Cell {
@@ -86,7 +86,9 @@ bool Ready()
             return false; // no GUI yet: look again next time
         g_stale = false;
         g_row = gui::Find(guiRoot, kRow);
-        g_rowHeight = g_row ? static_cast<float>(dk2ml::At<int>(g_row, game::GUI_Item_m_size.Offset() + static_cast<int32_t>(sizeof(int)))) : 0;
+        g_rowHeight = g_row ? static_cast<float>(dk2ml::At<int>(g_row, game::GUI_Item_m_size.Offset() +
+                                                                           static_cast<int32_t>(sizeof(int))))
+                            : 0;
         g_shifts.clear();
         g_sections = nullptr;
         g_sectionsPanel = nullptr;
@@ -118,7 +120,8 @@ const char* NameOf(const void* tmpl)
     const char* text = id && *id ? game::Loca_GetTextForId(id, true, false) : nullptr;
     if (text && *text)
         return text;
-    const char* name = dk2ml::At<const char*>(tmpl, game::Equipment_Template_name.Offset() + game::HashedString_m_pString.Offset());
+    const char* name =
+        dk2ml::At<const char*>(tmpl, game::Equipment_Template_name.Offset() + game::HashedString_m_pString.Offset());
     return name ? name : "";
 }
 
@@ -126,7 +129,7 @@ const char* NameOf(const void* tmpl)
 // as loaded, so this finds the XML container of the panel and its sibling sections.
 void* ContainerOf(void* from, const void* child, int depth = 0)
 {
-    if (!from || depth > 16)
+    if (!from || depth > gui::kMaxDepth)
         return nullptr;
     std::vector<void*> children = gui::Children(from);
     for (void* c : children)
@@ -183,9 +186,11 @@ void HudTip_After(void* root, const void* equipment)
         if (!c.item || gui::IsHidden(c.item))
             continue;
         anyShown = true;
-        const void* tmpl = equipment && c.slot > 0
-                               ? dk2ml::At<const void*>(equipment, static_cast<int32_t>(c.slot * game::sizeof_Equipment_Client.Get()) + game::Equipment_Client_pItem.Offset())
-                               : nullptr;
+        const void* tmpl =
+            equipment && c.slot > 0
+                ? dk2ml::At<const void*>(equipment, static_cast<int32_t>(c.slot * game::sizeof_Equipment_Client.Get()) +
+                                                        game::Equipment_Client_pItem.Offset())
+                : nullptr;
         if (tmpl && tmpl != c.shownTemplate) {
             gui::SetTextFitted(c.label, NameOf(tmpl), g_fit);
             if (g_color)

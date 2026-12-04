@@ -1,15 +1,60 @@
 #include "core/gui.h"
 
 #include <algorithm>
-#include <cstdio>
+#include <cstring>
 
 #include "core/game.h"
 
 namespace gui {
 
+namespace {
+
+constexpr int32_t kSizeY = sizeof(int); // GUI::Item::m_size is int[2] {x, y}
+
+void FindAllInto(void* parent, const char* name, int depth, std::vector<void*>& out)
+{
+    if (depth > kMaxDepth)
+        return;
+    for (void* c : Children(parent)) {
+        if (strcmp(Name(c), name) == 0)
+            out.push_back(c);
+        FindAllInto(c, name, depth + 1, out);
+    }
+}
+
+} // namespace
+
 void* Find(void* parent, const char* name)
 {
     return parent ? dk2ml::gui::Find(game::api, name, parent) : nullptr; // (the kit takes NULL as the whole GUI)
+}
+
+std::vector<void*> FindAll(void* parent, const char* name)
+{
+    std::vector<void*> out;
+    if (parent && name)
+        FindAllInto(parent, name, 0, out);
+    return out;
+}
+
+int SizeX(const void* item)
+{
+    return item ? dk2ml::At<int>(item, game::GUI_Item_m_size.Offset()) : 0;
+}
+
+int SizeY(const void* item)
+{
+    return item ? dk2ml::At<int>(item, game::GUI_Item_m_size.Offset() + kSizeY) : 0;
+}
+
+void SetSize(void* item, int w, int h)
+{
+    if (!item)
+        return;
+    if (w >= 0)
+        dk2ml::At<int>(item, game::GUI_Item_m_size.Offset()) = w;
+    if (h >= 0)
+        dk2ml::At<int>(item, game::GUI_Item_m_size.Offset() + kSizeY) = h;
 }
 
 bool IsA(const void* item, const void* vtbl)
@@ -47,7 +92,9 @@ const char* Name(const void* item)
 
 const char* Text(const void* item)
 {
-    return IsA(item, game::GUI_StaticText_vftable.Address()) ? dk2ml::At<const char*>(item, game::GUI_StaticText_m_text.Offset()) : nullptr;
+    return IsA(item, game::GUI_StaticText_vftable.Address())
+               ? dk2ml::At<const char*>(item, game::GUI_StaticText_m_text.Offset())
+               : nullptr;
 }
 
 void ShowIf(void* item, bool show)
@@ -59,12 +106,16 @@ void ShowIf(void* item, bool show)
 void SetTextColor(void* item, unsigned color)
 {
     if (IsA(item, game::GUI_StaticText_vftable.Address()))
-        dk2ml::At<unsigned>(item, game::GUI_StaticText_m_textRenderObject.Offset() + game::GUI_sTextRenderObject_color.Offset()) = color;
+        dk2ml::At<unsigned>(item, game::GUI_StaticText_m_textRenderObject.Offset() +
+                                      game::GUI_sTextRenderObject_color.Offset()) = color;
 }
 
 unsigned TextColor(const void* item)
 {
-    return IsA(item, game::GUI_StaticText_vftable.Address()) ? dk2ml::At<unsigned>(item, game::GUI_StaticText_m_textRenderObject.Offset() + game::GUI_sTextRenderObject_color.Offset()) : 0;
+    return IsA(item, game::GUI_StaticText_vftable.Address())
+               ? dk2ml::At<unsigned>(item, game::GUI_StaticText_m_textRenderObject.Offset() +
+                                               game::GUI_sTextRenderObject_color.Offset())
+               : 0;
 }
 
 namespace {
@@ -72,13 +123,44 @@ namespace {
 int TextHeight(void* label, const char* text)
 {
     game::GUI_StaticText_ChangeText(label, text);
-    return dk2ml::At<int>(label, game::GUI_Item_m_size.Offset() + static_cast<int32_t>(sizeof(int))); // m_size {x, y}
+    return SizeY(label); // no sizeY: ChangeText stored the wrapped height
 }
 
 int TextWidth(void* label, const char* text)
 {
     game::GUI_StaticText_ChangeText(label, text);
-    return dk2ml::At<int>(label, game::GUI_Item_m_size.Offset()); // m_size.x: no sizeX, so the laid-out width
+    return SizeX(label); // no sizeX: the laid-out width
+}
+
+// Sets text, or failing `fits`, the longest "..."-ended start of it that fits: whole words dropped from the end, or
+// when even the first word alone doesn't fit, characters cut from it. `fits` sets the label's text and measures it,
+// so the text left on the label is the last one tried; the result is set again at the end. Longer starts never fit
+// better, so it's a binary search: a handful of layouts whatever the text's length.
+template <typename Fits> void Truncate(const std::string& text, Fits fits)
+{
+    if (fits(text))
+        return;
+    std::vector<size_t> cuts; // candidate lengths, shortest first: into the first word, then whole words
+    size_t firstWord = text.find(' ');
+    if (firstWord == std::string::npos)
+        firstWord = text.size();
+    for (size_t len = 1; len < firstWord; len++)
+        cuts.push_back(len);
+    for (size_t i = 1; i < text.size(); i++)
+        if (text[i] == ' ' && text[i - 1] != ' ')
+            cuts.push_back(i);
+    if (cuts.empty())
+        return;
+    auto candidate = [&](size_t k) { return text.substr(0, cuts[k]) + "..."; };
+    size_t lo = 0, hi = cuts.size(); // the answer is the last k in [lo, hi) that fits; lo when none does
+    while (hi - lo > 1) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (fits(candidate(mid)))
+            lo = mid;
+        else
+            hi = mid;
+    }
+    fits(candidate(lo));
 }
 
 } // namespace
@@ -118,51 +200,14 @@ void SetTextFitted(void* label, const std::string& text, TextFit& fit, int lines
     }
     int line = fit.twoLines - fit.oneLine;
     int limit = (lines <= 1 ? fit.oneLine : fit.twoLines) + line / 2; // halfway to the next line
-    if (TextHeight(label, text.c_str()) <= limit)
-        return;
-
-    std::vector<size_t> spaces; // where each word after the first starts, minus one
-    for (size_t i = 1; i < text.size(); i++)
-        if (text[i] == ' ' && text[i - 1] != ' ')
-            spaces.push_back(i);
-    int tries = 0;
-    for (size_t k = spaces.size(); k-- > 0 && tries < 40; tries++) {
-        std::string s = text.substr(0, spaces[k]) + "...";
-        if (TextHeight(label, s.c_str()) <= limit)
-            return;
-    }
-    // the first word alone doesn't fit: cut it
-    size_t len = spaces.empty() ? text.size() : spaces[0];
-    for (; len > 1 && tries < 80; len--, tries++) {
-        std::string s = text.substr(0, len - 1) + "...";
-        if (TextHeight(label, s.c_str()) <= limit)
-            return;
-    }
+    Truncate(text, [&](const std::string& s) { return TextHeight(label, s.c_str()) <= limit; });
 }
 
 void SetTextFittedWidth(void* label, const std::string& text, float maxW)
 {
     if (!IsA(label, game::GUI_StaticText_vftable.Address()))
         return;
-    if (TextWidth(label, text.c_str()) <= maxW)
-        return;
-    std::vector<size_t> spaces; // where each word after the first starts, minus one
-    for (size_t i = 1; i < text.size(); i++)
-        if (text[i] == ' ' && text[i - 1] != ' ')
-            spaces.push_back(i);
-    int tries = 0;
-    for (size_t k = spaces.size(); k-- > 0 && tries < 40; tries++) {
-        std::string s = text.substr(0, spaces[k]) + "...";
-        if (TextWidth(label, s.c_str()) <= maxW)
-            return;
-    }
-    // the first word alone doesn't fit: cut it
-    size_t len = spaces.empty() ? text.size() : spaces[0];
-    for (; len > 1 && tries < 80; len--, tries++) {
-        std::string s = text.substr(0, len - 1) + "...";
-        if (TextWidth(label, s.c_str()) <= maxW)
-            return;
-    }
+    Truncate(text, [&](const std::string& s) { return TextWidth(label, s.c_str()) <= maxW; });
 }
 
 void FitImage(void* image, float boxW, float boxH, float maxScale)
@@ -189,6 +234,35 @@ void FitImage(void* image, float boxW, float boxH, float maxScale)
 void AddChild(void* parent, void* item)
 {
     dk2ml::gui::AddChild(game::api, parent, item);
+}
+
+void InsertBefore(void* parent, void* anchor, const std::vector<void*>& items)
+{
+    if (!parent)
+        return;
+    std::vector<void*> children = Children(parent);
+    auto at = std::find(children.begin(), children.end(), anchor);
+    for (void* item : items)
+        if (item)
+            AddChild(parent, item);
+    for (; at != children.end(); ++at)
+        if (std::find(items.begin(), items.end(), *at) == items.end())
+            AddChild(parent, *at);
+}
+
+void* CloneStaticImage(void* tmpl, void* parent, const char* name)
+{
+    if (!IsA(tmpl, game::GUI_StaticImage_vftable.Address()) || !game::GUI_StaticImage_CloneInternal.Resolved())
+        return nullptr;
+    void* clone = game::GUI_StaticImage_CloneInternal(tmpl);
+    if (!clone)
+        return nullptr;
+    // what the game does for its own cloned list items: re-resolve action targets
+    game::GUI_Item_UpdatePointerReferences(clone, clone, game::GuiRoot());
+    game::GUI_Item_SetName(clone, name);
+    if (parent)
+        AddChild(parent, clone);
+    return clone;
 }
 
 void SetOrigin(void* item, float x, float y)

@@ -16,6 +16,9 @@ namespace gui {
 using Callback = DK2ML_GuiCallbackFn;
 
 void* Find(void* parent, const char* name); // recursive; null-safe
+// Every item named `name` under parent (recursive, at most kMaxDepth levels), in tree order; null-safe.
+std::vector<void*> FindAll(void* parent, const char* name);
+constexpr int kMaxDepth = 16; // how deep FindAll looks: GUI trees are a handful of levels
 bool IsA(const void* item, const void* vtbl);
 bool IsHidden(const void* item);
 void* Parent(const void* item);
@@ -23,6 +26,11 @@ void* Parent(const void* item);
 std::vector<void*> Children(const void* item);
 // The item's XML name, or "" for an unnamed one (clones have their name cleared).
 const char* Name(const void* item);
+// GUI::Item::m_size (int[2]): the XML size, or for a StaticText without sizeX / sizeY its laid-out text size. Null: 0.
+int SizeX(const void* item);
+int SizeY(const void* item);
+// Sets m_size (what layout and hit-testing use; the drawn size is the render objects'). An axis given as < 0 is kept.
+void SetSize(void* item, int w, int h);
 // A StaticText's current text, or null if item isn't a StaticText.
 const char* Text(const void* item);
 void ShowIf(void* item, bool show); // null-safe
@@ -57,6 +65,14 @@ void FitImage(void* image, float boxW, float boxH, float maxScale);
 // The game's <Action type="AddChild" target="item"/> owned by parent: unlinks item from its parent and appends it to
 // parent's children (so it's drawn and hit-tested on top of its siblings). Doesn't show it.
 void AddChild(void* parent, void* item);
+// Puts items, in order, among parent's children just before `anchor` (one of them; null or not a child: at the end),
+// by re-adding the anchor and every later sibling after them. Children are drawn in order (the last on top) and
+// hit-tested in reverse.
+void InsertBefore(void* parent, void* anchor, const std::vector<void*>& items);
+// A clone of a StaticImage template (deep: children too), the way the game makes its own list items (CloneInternal,
+// then UpdatePointerReferences), named `name` (null: unnamed), added last to parent (null: left without one). Null if
+// the template isn't a StaticImage or the optional CloneInternal binding is missing.
+void* CloneStaticImage(void* tmpl, void* parent, const char* name);
 // <Action type="SetOrigin" params="x y">: the item's origin relative to its parent's center, +y up
 void SetOrigin(void* item, float x, float y);
 // Moves an aligned item vertically (+y up) the way the game moves aligned items (the #InvArmorHelmet row layout,

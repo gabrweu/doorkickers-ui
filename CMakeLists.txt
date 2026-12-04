@@ -13,6 +13,7 @@ endif()
 # A dk2ml (Door Kickers 2 Native Mod Loader) plugin. The loader's public headers are in dk2ml/ (see dk2ml/README.md).
 add_library(dk2_eras_ui_enhancements SHARED
     src/plugin.cpp
+    src/core/files.cpp
     src/core/game.cpp
     src/core/gui.cpp
     src/core/settings.cpp

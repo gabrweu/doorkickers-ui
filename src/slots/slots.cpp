@@ -29,6 +29,7 @@ namespace {
 constexpr int32_t kMapListHead = 8;
 constexpr int32_t kNodeNext = 0;
 constexpr int32_t kNodeValue = 0x18;
+constexpr int kMaxTemplates = 1000000; // a walk that runs longer than this is a broken list
 
 struct Slot {
     const void* item;
@@ -36,8 +37,8 @@ struct Slot {
     bool wantShown;  // what its visibility would be without us (the last Show/Hide anyone else asked for)
 };
 
-std::vector<Slot> g_slots;   // items of the current GUI: emptied when the game reloads it (Slots_OnGuiLoaded)
-bool g_internal = false;      // our own Show/Hide calls
+std::vector<Slot> g_slots; // items of the current GUI: emptied when the game reloads it (Slots_OnGuiLoaded)
+bool g_internal = false;   // our own Show/Hide calls
 
 Slot* Find(const void* item)
 {
@@ -47,9 +48,9 @@ Slot* Find(const void* item)
     return nullptr;
 }
 
-// Whether we know the slots of the current GUI. A GUI reload empties the list (Slots_OnGuiLoaded): the old items are
+// Whether we track any slot of the current GUI. A GUI reload empties the list (Slots_OnGuiLoaded): the old items are
 // gone, and their addresses may be reused, so comparing pointers couldn't tell.
-bool CheckRoot()
+bool Tracking()
 {
     return !g_slots.empty();
 }
@@ -88,13 +89,11 @@ void Slots_Refresh()
 {
     if (!g_settings.emptySlots)
         return;
-    void* gameGUI = game::GameGUI();
     const void* library = game::ObjectLibrary();
-    void* screen = gameGUI ? dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizationScreen.Offset()) : nullptr;
-    const void* trooper = gameGUI ? dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizeSelection.Offset()) : nullptr;
+    void* screen = game::CustomizationScreen();
+    const void* trooper = game::CustomizeSelection();
     if (!screen || gui::IsHidden(screen) || !trooper || !library)
         return; // Customize_OnTrooperSelected does nothing while the screen is hidden; neither do we
-    CheckRoot();
 
     // the slots on this screen, each with options already if the trooper has something (not EMPTY) in it
     std::vector<Candidate> slots;
@@ -103,13 +102,17 @@ void Slots_Refresh()
             continue;
         const char* name = game::Inventory_GetNameForEnum(static_cast<int>(type));
         void* item = name && *name ? gui::Find(screen, name) : nullptr;
-        if (!item)
-            continue; // eg. no Custom slots without Trooper Toolbox
-        const char* equipped = &dk2ml::At<char>(trooper, game::Roster_Trooper_inventory.Offset() + static_cast<int32_t>(type * game::sizeof_StaticString48.Get()));
+        if (!gui::IsA(item, game::GUI_Checkbox_vftable.Address()))
+            continue; // eg. no Custom slots without Trooper Toolbox (or an item of that name that isn't a slot)
+        const char* equipped =
+            &dk2ml::At<char>(trooper, game::Roster_Trooper_inventory.Offset() +
+                                          static_cast<int32_t>(type * game::sizeof_StaticString48.Get()));
         bool has = false;
         if (dk2ml::At<unsigned>(equipped, game::StaticString48_m_hash.Offset()) != 0) {
-            const void* tmpl = game::ObjectLibrary_GetEquipment(library, equipped + game::StaticString48_m_szString.Offset());
-            has = tmpl && dk2ml::At<int>(tmpl, game::Equipment_Template_type.Offset()) != game::EquipmentType_EMPTY.Get();
+            const void* tmpl =
+                game::ObjectLibrary_GetEquipment(library, equipped + game::StaticString48_m_szString.Offset());
+            has =
+                tmpl && dk2ml::At<int>(tmpl, game::Equipment_Template_type.Offset()) != game::EquipmentType_EMPTY.Get();
         }
         slots.push_back({type, name, item, has});
     }
@@ -119,9 +122,11 @@ void Slots_Refresh()
     const char* map = &dk2ml::At<char>(library, game::ObjectLibrary_m_equipmentTemplates.Offset());
     const void* head = dk2ml::At<void*>(map, kMapListHead);
     const void* node = head ? dk2ml::At<void*>(head, kNodeNext) : nullptr;
-    for (int guard = 0; node && node != head && guard < 1000000; guard++, node = dk2ml::At<void*>(node, kNodeNext)) {
+    for (int guard = 0; node && node != head && guard < kMaxTemplates;
+         guard++, node = dk2ml::At<void*>(node, kNodeNext)) {
         const void* tmpl = dk2ml::At<void*>(node, kNodeValue);
-        if (!tmpl || dk2ml::At<int>(tmpl, game::Equipment_Template_type.Offset()) == game::EquipmentType_EMPTY.Get() || !dk2ml::At<const char*>(tmpl, game::Equipment_Template_tooltip.Offset()))
+        if (!tmpl || dk2ml::At<int>(tmpl, game::Equipment_Template_type.Offset()) == game::EquipmentType_EMPTY.Get() ||
+            !dk2ml::At<const char*>(tmpl, game::Equipment_Template_tooltip.Offset()))
             continue;
         const char* binding = dk2ml::At<const char*>(tmpl, game::Equipment_Template_inventoryBinding.Offset());
         if (!binding || !*binding)
@@ -155,12 +160,15 @@ void Slots_Refresh()
                 SetShown(c.item, true);
         }
     }
-    game::api->Log("slots: %d of %d hidden (no options for this trooper)", hidden, static_cast<int>(slots.size()));
+    static int s_logged = -1; // logged when the count changes, not on every select
+    if (hidden != s_logged)
+        game::api->Log("slots: %d of %d hidden (no options for this trooper)", hidden, static_cast<int>(slots.size()));
+    s_logged = hidden;
 }
 
 bool Slots_OnShow(const void* item)
 {
-    if (g_internal || !CheckRoot())
+    if (g_internal || !Tracking())
         return false;
     Slot* s = Find(item);
     if (!s || !s->suppressed)
@@ -171,7 +179,7 @@ bool Slots_OnShow(const void* item)
 
 void Slots_OnHide(const void* item)
 {
-    if (g_internal || !CheckRoot())
+    if (g_internal || !Tracking())
         return;
     if (Slot* s = Find(item); s && s->suppressed)
         s->wantShown = false;
@@ -180,7 +188,7 @@ void Slots_OnHide(const void* item)
 void Slots_SetEnabled(bool on)
 {
     if (on)
-        return; // the next trooper select hides what needs hiding
+        return;                   // the next trooper select hides what needs hiding
     for (const Slot& s : g_slots) // all of the current GUI (a reload empties the list)
         if (s.suppressed && s.wantShown)
             SetShown(s.item, true);

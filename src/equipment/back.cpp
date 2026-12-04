@@ -11,8 +11,7 @@
 
 bool Back_CloseEquipmentList()
 {
-    void* gameGUI = game::GameGUI();
-    void* screen = gameGUI ? dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizationScreen.Offset()) : nullptr;
+    void* screen = game::CustomizationScreen();
     void* panel = gui::Find(screen, "#equipment_list_panel");
     if (!screen || gui::IsHidden(screen) || !panel || gui::IsHidden(panel))
         return false; // no list open: BACK closes the screen as usual

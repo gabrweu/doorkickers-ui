@@ -12,7 +12,6 @@
 // every #concealment_stats there counts.
 #include "slots/concealment.h"
 
-#include <cstring>
 #include <vector>
 
 #include "core/game.h"
@@ -23,24 +22,6 @@ namespace {
 
 std::vector<void*> g_sections; // the parents of each #concealment_stats: background, title, labels and bar
 bool g_looked = false;         // looked them up for this GUI
-
-void* Screen()
-{
-    void* gameGUI = game::GameGUI();
-    return gameGUI ? dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizationScreen.Offset()) : nullptr;
-}
-
-// every item named name under item (any depth)
-void FindAll(void* item, const char* name, std::vector<void*>& out, int depth = 0)
-{
-    if (!item || depth > 16)
-        return;
-    for (void* child : gui::Children(item)) {
-        if (strcmp(gui::Name(child), name) == 0)
-            out.push_back(child);
-        FindAll(child, name, out, depth + 1);
-    }
-}
 
 // The trooper's class has a base concealment (unknown: assume it does, so nothing is hidden by mistake).
 bool CanConceal(const void* trooper)
@@ -58,20 +39,19 @@ void Concealment_Refresh()
 {
     if (!game::ConcealmentUsable())
         return;
-    void* gameGUI = game::GameGUI();
-    void* screen = Screen();
-    const void* trooper = gameGUI ? dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizeSelection.Offset()) : nullptr;
+    void* screen = game::CustomizationScreen();
+    const void* trooper = game::CustomizeSelection();
     if (!screen || gui::IsHidden(screen))
         return; // Customize_OnTrooperSelected does nothing while the screen is hidden; neither do we
     if (!g_looked) {
         g_looked = true;
-        std::vector<void*> stats;
-        FindAll(gui::Find(screen, "#player_equipment_related_stats_parent"), "#concealment_stats", stats);
-        for (void* s : stats)
+        for (void* s : gui::FindAll(gui::Find(screen, "#player_equipment_related_stats_parent"), "#concealment_stats"))
             if (void* section = gui::Parent(s))
                 g_sections.push_back(section);
         game::api->Log("concealment: %d section(s)%s", static_cast<int>(g_sections.size()),
-                       g_sections.empty() ? " (no #concealment_stats under #player_equipment_related_stats_parent, the bar stays)" : "");
+                       g_sections.empty()
+                           ? " (no #concealment_stats under #player_equipment_related_stats_parent, the bar stays)"
+                           : "");
     }
     bool show = !g_settings.hideConcealment || !trooper || CanConceal(trooper);
     for (void* section : g_sections)

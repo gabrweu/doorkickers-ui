@@ -12,13 +12,12 @@
 // header (All units groups the pool by unit, see portraits.h), but only one screen of row slots exists. Each slot has
 // a cell per column plus a header item, cloned from hidden templates the first time the picker opens (like the stock
 // equipment list clones its items) and reused from then on. Scrolling moves a window over the rows and re-skins the
-// slots (textures, marks, tooltips), so a pool of thousands of mod portraits costs no more than one screen. It
+// slots (textures, marks), so a pool of thousands of mod portraits costs no more than one screen. It
 // scrolls in whole rows: nothing clips a partly visible row. Cells are never deleted, which also keeps them valid
 // while their own click or scroll event is still running.
 #include "portraits/picker.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <cstring>
 #include <random>
 #include <string>
@@ -31,6 +30,7 @@
 
 #include "core/game.h"
 #include "core/gui.h"
+#include "core/text.h"
 #include "core/scroll.h"
 #include "core/settings.h"
 #include "portraits/portraits.h"
@@ -44,11 +44,11 @@ constexpr const char* kGrid = "#dk2ml_ps_grid";
 constexpr const char* kTemplate = "#dk2ml_ps_cell_template";
 constexpr const char* kCellImage = "#dk2ml_ps_cell_img";
 constexpr const char* kCellSelected = "#dk2ml_ps_cell_sel";
-constexpr const char* kCellUsed = "#dk2ml_ps_cell_used"; // worn by a squadmate
+constexpr const char* kCellUsed = "#dk2ml_ps_cell_used";            // worn by a squadmate
 constexpr const char* kCellUsedOther = "#dk2ml_ps_cell_used_other"; // worn by someone in another squad
 constexpr const char* kTrack = "#dk2ml_ps_track";
 constexpr const char* kThumb = "#dk2ml_ps_thumb";
-constexpr const char* kPreview = "#dk2ml_ps_preview"; // hover pop-up
+constexpr const char* kPreview = "#dk2ml_ps_preview";                     // hover pop-up
 constexpr const char* kPreviewImage = "#dk2ml_ps_preview_img";            // for _large textures (scaled down)
 constexpr const char* kPreviewImageSmall = "#dk2ml_ps_preview_img_small"; // fallback: the cell texture, scaled up
 constexpr const char* kPreviewName = "#dk2ml_ps_preview_name";
@@ -65,7 +65,6 @@ constexpr const char* kRandom = "#dk2ml_ps_random";
 constexpr float kCellGap = 8;
 constexpr int kFallbackCellSize = 88;
 constexpr int kWheelRows = 2; // card rows per mouse wheel notch (headers don't count: scroll.h)
-constexpr int32_t kSizeY = sizeof(int); // GUI::Item::m_size is int[2] {x, y}
 
 struct FilterButton {
     const char* item;
@@ -115,10 +114,10 @@ std::vector<int> g_cellEntry; // entry index each cell shows, -1 if hidden
 struct Pos {
     float x, y;
 };
-std::vector<Pos> g_cellPos;   // each cell's origin in the grid (center-relative, +y up)
+std::vector<Pos> g_cellPos; // each cell's origin in the grid (center-relative, +y up)
 float g_cellW = 0, g_cellH = 0;
-int g_hoverCell = -1;         // cell the pop-up is showing, -1 if none
-int g_previewEntry = -1;      // entry it shows
+int g_hoverCell = -1;    // cell the pop-up is showing, -1 if none
+int g_previewEntry = -1; // entry it shows
 
 // A row of the list: header == true -> the group's header, else the group's entries [first, first + count)
 struct Row {
@@ -127,13 +126,13 @@ struct Row {
     size_t first, count;
 };
 
-std::vector<portraits::Entry> g_entries;  // the filtered pool for g_builtFor, grouped
+std::vector<portraits::Entry> g_entries; // the filtered pool for g_builtFor, grouped
 std::vector<portraits::Group> g_groups;
 std::vector<Row> g_rows;
-std::vector<portraits::User> g_used;      // portraits everyone else in the roster wears
-bool g_hasHeaders = false;                // g_rows has header rows (All units)
-int g_top = 0;          // first visible row
-float g_dragStartY = 0; // thumb drag: cursor y and g_top when it was pressed
+std::vector<portraits::User> g_used; // portraits everyone else in the roster wears
+bool g_hasHeaders = false;           // g_rows has header rows (All units)
+int g_top = 0;                       // first visible row
+float g_dragStartY = 0;              // thumb drag: cursor y and g_top when it was pressed
 int g_dragStartTop = 0;
 const void* g_builtFor = nullptr;
 portraits::UnitFilter g_unit = portraits::UnitFilter::ThisUnit;
@@ -142,22 +141,6 @@ std::unordered_map<std::string, bool> g_hasLarge; // texture path -> its _large 
 std::mt19937 g_rng(static_cast<unsigned>(GetTickCount64()));
 bool g_dirty = true;
 bool g_applying = false;
-
-void* CurrentTrooper()
-{
-    void* gameGUI = game::GameGUI();
-    return gameGUI ? dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizeSelection.Offset()) : nullptr;
-}
-
-void ShowIf(void* item, bool show)
-{
-    if (!item)
-        return;
-    if (show)
-        game::GUI_Item_Show(item);
-    else
-        game::GUI_Item_Hide(item);
-}
 
 int MaxTop()
 {
@@ -171,37 +154,57 @@ float ThumbSpan()
 {
     if (!g_track || !g_thumb)
         return 0;
-    return static_cast<float>(dk2ml::At<int>(g_track, game::GUI_Item_m_size.Offset() + kSizeY) - dk2ml::At<int>(g_thumb, game::GUI_Item_m_size.Offset() + kSizeY));
+    return static_cast<float>(gui::SizeY(g_track) - gui::SizeY(g_thumb));
 }
 
 void UpdateFilterMarkers()
 {
     bool active[] = {g_unit == portraits::UnitFilter::ThisUnit, g_unit == portraits::UnitFilter::All};
     for (size_t i = 0; i < std::size(g_filters); i++)
-        ShowIf(gui::Find(g_filters[i].ptr, g_filters[i].marker), active[i]);
-    ShowIf(gui::Find(g_hideUsedButton, kHideUsedMarker), g_hideUsed);
+        gui::ShowIf(gui::Find(g_filters[i].ptr, g_filters[i].marker), active[i]);
+    gui::ShowIf(gui::Find(g_hideUsedButton, kHideUsedMarker), g_hideUsed);
 }
 
-// Clones the page's cells into the grid and places them, once (and again after a GUI reload).
+// Drops the cloned cells (gone with a GUI reload, or not cloned yet), so the next EnsureCells clones a new set.
+void ForgetCells()
+{
+    g_cells.clear();
+    g_cellPos.clear();
+    g_cellEntry.clear();
+    g_headers.clear();
+    g_cols = 0;
+    g_visibleRows = 0;
+    g_hoverCell = -1;
+    g_previewEntry = -1;
+    g_dirty = true;
+}
+
+// The grid is complete: every cell of one screen was cloned (g_cols is set only then).
+bool GridReady()
+{
+    return g_cols > 0 && g_cells.size() == static_cast<size_t>(g_cols) * static_cast<size_t>(g_visibleRows) &&
+           g_cellEntry.size() == g_cells.size();
+}
+
+// Clones the page's cells into the grid and places them, once (and again after a GUI reload). Nothing can delete a
+// GUI item, so if a clone fails, the items cloned so far stay in g_headers / g_cells and the next call carries on
+// from there instead of cloning a second set.
 void EnsureCells()
 {
-    if (!g_cells.empty())
+    if (GridReady())
         return;
-    const int* gridSize = &dk2ml::At<int>(g_grid, game::GUI_Item_m_size.Offset());
-    const int* cellSize = &dk2ml::At<int>(g_template, game::GUI_Item_m_size.Offset());
-    float cellW = static_cast<float>(cellSize[0] > 0 ? cellSize[0] : kFallbackCellSize);
-    float cellH = static_cast<float>(cellSize[1] > 0 ? cellSize[1] : kFallbackCellSize);
+    float cellW = static_cast<float>(gui::SizeX(g_template) > 0 ? gui::SizeX(g_template) : kFallbackCellSize);
+    float cellH = static_cast<float>(gui::SizeY(g_template) > 0 ? gui::SizeY(g_template) : kFallbackCellSize);
     float pitchX = cellW + kCellGap, pitchY = cellH + kCellGap;
-    int cols = std::max(1, static_cast<int>(gridSize[0] / pitchX));
-    int rows = std::max(1, static_cast<int>(gridSize[1] / pitchY));
+    int cols = std::max(1, static_cast<int>(gui::SizeX(g_grid) / pitchX));
+    int rows = std::max(1, static_cast<int>(gui::SizeY(g_grid) / pitchY));
     // origins are relative to the grid's center, +y up; the cells are centered as a block
     float x0 = -cols * pitchX / 2 + pitchX / 2;
     float y0 = rows * pitchY / 2 - pitchY / 2;
 
     void* root = game::GuiRoot();
-    g_headers.clear();
     for (int row = 0; row < rows; row++) {
-        if (g_headerTemplate) {
+        if (g_headerTemplate && g_headers.size() == static_cast<size_t>(row)) {
             void* header = game::GUI_Item_CloneInternal(g_headerTemplate);
             if (header) {
                 game::GUI_Item_UpdatePointerReferences(header, header, root);
@@ -212,12 +215,11 @@ void EnsureCells()
             g_headers.push_back(header);
         }
         for (int col = 0; col < cols; col++) {
+            if (static_cast<size_t>(row * cols + col) < g_cells.size())
+                continue; // cloned by an earlier, incomplete try
             void* cell = game::GUI_Button_CloneInternal(g_template);
-            if (!cell) {
-                g_cells.clear(); // an incomplete grid would misplace rows; try again next time
-                g_cellPos.clear();
-                return;
-            }
+            if (!cell)
+                return; // an incomplete grid would misplace rows: not used until the next call completes it
             // what the game does for its own cloned list items: re-resolve action targets, drop the template's name
             game::GUI_Button_UpdatePointerReferences(cell, cell, root);
             game::GUI_Item_SetName(cell, nullptr);
@@ -275,11 +277,11 @@ void FillCell(int cellIndex, size_t entry, const char* current, bool force)
     void* image = gui::Find(cell, kCellImage);
     if (gui::IsA(image, game::GUI_StaticImage_vftable.Address()))
         game::GUI_StaticImage_SetImageAndImplicitSize(image, e.tex);
-    ShowIf(gui::Find(cell, kCellSelected), _stricmp(e.tex, current) == 0);
+    gui::ShowIf(gui::Find(cell, kCellSelected), _stricmp(e.tex, current) == 0);
     // dimmed (strongly for squadmates); the pop-up says who
     Usage usage = UsageOf(e.tex);
-    ShowIf(gui::Find(cell, kCellUsed), usage == Usage::Squad);
-    ShowIf(gui::Find(cell, kCellUsedOther), usage == Usage::OtherSquad);
+    gui::ShowIf(gui::Find(cell, kCellUsed), usage == Usage::Squad);
+    gui::ShowIf(gui::Find(cell, kCellUsedOther), usage == Usage::OtherSquad);
     game::GUI_Item_Show(cell);
     g_cellEntry[cellIndex] = static_cast<int>(entry);
 }
@@ -296,20 +298,11 @@ std::string LargeTex(const char* tex)
     return s.substr(0, dot) + "_large" + s.substr(dot);
 }
 
-const char* FileName(const char* tex)
-{
-    const char* name = tex;
-    for (const char* c = tex; *c; c++)
-        if (*c == '/' || *c == '\\')
-            name = c + 1;
-    return name;
-}
-
 void HidePreview()
 {
     g_hoverCell = -1;
     g_previewEntry = -1;
-    ShowIf(g_preview, false);
+    gui::ShowIf(g_preview, false);
 }
 
 // The hover pop-up for a cell: large portrait, file name, and who in the roster wears it. Placed beside the cell, on
@@ -330,28 +323,28 @@ void ShowPreview(int cellIndex)
     // mod portraits may come without a _large version: show the small one scaled up instead of a missing texture
     std::string large = LargeTex(e.tex);
     auto known = g_hasLarge.find(large);
-    bool hasLarge = known != g_hasLarge.end()
-                        ? known->second
-                        : g_hasLarge.emplace(large, game::FileManagerImpl_FileExists(*game::g_fileManager.Address(), large.c_str())).first->second;
+    bool hasLarge =
+        known != g_hasLarge.end()
+            ? known->second
+            : g_hasLarge.emplace(large, game::FileManagerImpl_FileExists(*game::g_fileManager.Address(), large.c_str()))
+                  .first->second;
     void* image = hasLarge || !g_previewImageSmall ? g_previewImage : g_previewImageSmall;
     if (image)
         game::GUI_StaticImage_SetImageAndImplicitSize(image, hasLarge ? large.c_str() : e.tex);
-    ShowIf(g_previewImage, image == g_previewImage);
-    ShowIf(g_previewImageSmall, image == g_previewImageSmall);
+    gui::ShowIf(g_previewImage, image == g_previewImage);
+    gui::ShowIf(g_previewImageSmall, image == g_previewImageSmall);
     if (g_previewName)
-        game::GUI_StaticText_ChangeText(g_previewName, FileName(e.tex)); // copies it
+        game::GUI_StaticText_ChangeText(g_previewName, text::FileName(e.tex)); // copies it
     std::string usedBy = UsedBy(e.tex);
     if (g_previewUsed && !usedBy.empty())
         game::GUI_StaticText_ChangeText(g_previewUsed, usedBy.c_str());
-    ShowIf(g_previewUsed, !usedBy.empty());
-    ShowIf(g_previewCurrent, g_builtFor && _stricmp(e.tex, portraits::TrooperTex(g_builtFor)) == 0);
+    gui::ShowIf(g_previewUsed, !usedBy.empty());
+    gui::ShowIf(g_previewCurrent, g_builtFor && _stricmp(e.tex, portraits::TrooperTex(g_builtFor)) == 0);
 
-    const int* gridSize = &dk2ml::At<int>(g_grid, game::GUI_Item_m_size.Offset());
-    const int* size = &dk2ml::At<int>(g_preview, game::GUI_Item_m_size.Offset());
     const Pos& cell = g_cellPos[cellIndex];
-    float dx = g_cellW / 2 + kCellGap + size[0] / 2.0f;
+    float dx = g_cellW / 2 + kCellGap + gui::SizeX(g_preview) / 2.0f;
     float x = cell.x < 0 ? cell.x + dx : cell.x - dx;
-    float yMax = std::max(0.0f, (gridSize[1] - size[1]) / 2.0f);
+    float yMax = std::max(0.0f, (gui::SizeY(g_grid) - gui::SizeY(g_preview)) / 2.0f);
     gui::SetOrigin(g_preview, x, std::clamp(cell.y, -yMax, yMax));
     game::GUI_Item_Show(g_preview);
 }
@@ -376,10 +369,13 @@ void ShowHeader(int slot, size_t group)
 // just the ones that now show a different entry.
 void ShowRows(bool force)
 {
+    if (!GridReady())
+        return; // not built yet, or dropped by a GUI reload: there are no cells to show rows in
     g_top = scroll::Stop(g_rows, std::clamp(g_top, 0, MaxTop()));
     const char* current = g_builtFor ? portraits::TrooperTex(g_builtFor) : "";
     const Row* topRow = static_cast<size_t>(g_top) < g_rows.size() ? &g_rows[g_top] : nullptr;
-    bool sticky = g_hasHeaders && g_visibleRows >= 2 && topRow && !topRow->header && !g_groups[topRow->group].title.empty();
+    bool sticky =
+        g_hasHeaders && g_visibleRows >= 2 && topRow && !topRow->header && !g_groups[topRow->group].title.empty();
     for (int slot = 0; slot < g_visibleRows; slot++) {
         bool stickyHeader = sticky && slot == 0;
         size_t r = static_cast<size_t>(g_top) + slot - (sticky ? 1 : 0);
@@ -388,7 +384,7 @@ void ShowRows(bool force)
             if (row && (stickyHeader || row->header))
                 ShowHeader(slot, row->group);
             else
-                ShowIf(g_headers[slot], false);
+                gui::ShowIf(g_headers[slot], false);
         }
         for (int col = 0; col < g_cols; col++) {
             int cellIndex = slot * g_cols + col;
@@ -403,7 +399,7 @@ void ShowRows(bool force)
 
     // scrollbar: thumb at the top for row 0, at the bottom for MaxTop()
     bool scrolls = MaxTop() > 0;
-    ShowIf(g_track, scrolls);
+    gui::ShowIf(g_track, scrolls);
     if (scrolls && g_thumb) {
         float span = ThumbSpan();
         gui::SetOrigin(g_thumb, 0, span / 2 - span * g_top / MaxTop());
@@ -477,14 +473,15 @@ void Refresh(const void* trooper)
         size_t used = 0;
         for (const portraits::Entry& e : g_entries)
             used += UsageOf(e.tex) != Usage::None;
-        std::string line = g_hideUsed ? std::to_string(unfiltered - g_entries.size()) + " HIDDEN" : std::to_string(used) + " IN USE";
+        std::string line =
+            g_hideUsed ? std::to_string(unfiltered - g_entries.size()) + " HIDDEN" : std::to_string(used) + " IN USE";
         game::GUI_StaticText_ChangeText(g_statusUsed, line.c_str());
     }
     if (g_title) {
         std::string title = std::string("CHOOSE PORTRAIT: ") + portraits::TrooperName(trooper);
         game::GUI_StaticText_ChangeText(g_title, title.c_str()); // copies it
     }
-    if (g_cells.empty())
+    if (!GridReady())
         return; // the grid couldn't be built; nothing to show
     BuildRows();
 
@@ -506,7 +503,10 @@ void Apply(void* trooper, const portraits::Entry& e)
     g_applying = true; // our own refresh: OnTrooperSelectedPost skips Picker_OnTrooperSelected
     game::SaveAndRefresh(trooper);
     g_applying = false;
-    ShowRows(true); // moves the current-portrait border
+    if (Picker_IsOpen())
+        ShowRows(true); // moves the current-portrait border
+    else
+        g_dirty = true; // the stock arrows, with the picker closed: rebuilt on the next open
     game::api->Log("portrait set to %s", e.tex);
 }
 
@@ -514,7 +514,7 @@ void Apply(void* trooper, const portraits::Entry& e)
 
 void OnOpenClicked(void*, float, float, void*)
 {
-    void* trooper = CurrentTrooper();
+    void* trooper = game::CustomizeSelection();
     Picker_Attach();
     if (!trooper || !g_picker || !g_grid || !g_template)
         return;
@@ -534,7 +534,7 @@ void OnFilterClicked(void* owner, float, float, void*)
         g_unit = portraits::UnitFilter::All;
     else
         return;
-    if (void* trooper = CurrentTrooper())
+    if (void* trooper = game::CustomizeSelection())
         Refresh(trooper);
     UpdateFilterMarkers();
 }
@@ -542,7 +542,7 @@ void OnFilterClicked(void* owner, float, float, void*)
 void OnHideUsedClicked(void*, float, float, void*)
 {
     g_hideUsed = !g_hideUsed;
-    if (void* trooper = CurrentTrooper())
+    if (void* trooper = game::CustomizeSelection())
         Refresh(trooper);
     UpdateFilterMarkers();
 }
@@ -551,7 +551,7 @@ void OnHideUsedClicked(void*, float, float, void*)
 // click re-rolls.
 void OnRandomClicked(void*, float, float, void*)
 {
-    void* trooper = CurrentTrooper();
+    void* trooper = game::CustomizeSelection();
     if (!trooper || trooper != g_builtFor)
         return;
     const char* own = portraits::TrooperTex(trooper);
@@ -617,7 +617,7 @@ void OnCellHoverEnd(void* item, float, float, void*)
 void OnCellClicked(void* owner, float, float, void*)
 {
     auto it = std::find(g_cells.begin(), g_cells.end(), owner);
-    void* trooper = CurrentTrooper();
+    void* trooper = game::CustomizeSelection();
     if (it == g_cells.end() || !trooper || trooper != g_builtFor)
         return;
     int idx = g_cellEntry[it - g_cells.begin()];
@@ -636,7 +636,8 @@ std::vector<void*> InfoButtons(void* portrait)
 {
     std::vector<void*> found;
     std::vector<void*> children = gui::Children(portrait);
-    auto popupIt = std::find_if(children.begin(), children.end(), [](void* c) { return strcmp(gui::Name(c), kStatsPopup) == 0; });
+    auto popupIt =
+        std::find_if(children.begin(), children.end(), [](void* c) { return strcmp(gui::Name(c), kStatsPopup) == 0; });
     void* popup = popupIt == children.end() ? nullptr : *popupIt;
     for (void* c : children) {
         const char* name = gui::Name(c);
@@ -656,14 +657,16 @@ void MoveInfoButtons()
 {
     if (!g_portrait)
         return;
-    float portraitH = static_cast<float>(dk2ml::At<int>(g_portrait, game::GUI_Item_m_size.Offset() + static_cast<int32_t>(sizeof(int))));
+    float portraitH = static_cast<float>(gui::SizeY(g_portrait));
     for (void* item : InfoButtons(g_portrait)) {
         auto it = std::find_if(g_infoShift.begin(), g_infoShift.end(), [&](const auto& s) { return s.first == item; });
         float applied = it == g_infoShift.end() ? 0.0f : it->second;
         float wanted = 0.0f;
-        float h = static_cast<float>(dk2ml::At<int>(item, game::GUI_Item_m_size.Offset() + static_cast<int32_t>(sizeof(int))));
+        float h = static_cast<float>(gui::SizeY(item));
         if (g_settings.portraits && portraitH > 0 && h > 0) {
-            float originY = dk2ml::At<float>(item, game::GUI_Item_m_alignOffset.Offset() + static_cast<int32_t>(sizeof(float))) - applied;
+            float originY =
+                dk2ml::At<float>(item, game::GUI_Item_m_alignOffset.Offset() + static_cast<int32_t>(sizeof(float))) -
+                applied;
             wanted = -(portraitH - kInfoBottom - h + originY); // +y up; the origin is the top edge's (negative) offset
         }
         if (wanted == applied)
@@ -680,11 +683,10 @@ void MoveInfoButtons()
 
 void Picker_Attach()
 {
-    void* gameGUI = game::GameGUI();
     void* root = game::GuiRoot();
-    if (!gameGUI || !root)
+    void* screen = game::CustomizationScreen();
+    if (!root)
         return;
-    void* screen = dk2ml::At<void*>(gameGUI, game::GameGUI_m_pCustomizationScreen.Offset());
     void* button = gui::Find(root, kOpenButton);
     void* picker = gui::Find(root, kPicker);
     if (!screen || !button || !picker)
@@ -694,13 +696,14 @@ void Picker_Attach()
     void* portrait = gui::Find(gui::Find(screen, "#player_profile_panel"), "#portrait");
     if (!portrait) {
         if (!g_loggedNoPortrait)
-            game::api->Log("Customization screen has no #player_profile_panel > #portrait (changed by a UI mod?); picker button not added");
+            game::api->Log(
+                "Customization screen has no #player_profile_panel > #portrait (changed by a UI mod?); picker button not added");
         g_loggedNoPortrait = true;
         return;
     }
     if (gui::Parent(button) != portrait)
         gui::AddChild(portrait, button);
-    ShowIf(button, g_settings.portraits); // the settings switch
+    gui::ShowIf(button, g_settings.portraits); // the settings switch
     g_portrait = portrait;
     MoveInfoButtons();
     if (gui::Parent(picker) != screen)
@@ -713,15 +716,8 @@ void Picker_Attach()
         return;
     }
     void* headerTemplate = gui::Find(picker, kHeaderTemplate);
-    if (!g_grid) {
-        // first attach, or the first since a GUI reload (Picker_OnGuiLoaded emptied the cache): build the cells anew
-        g_cells.clear();
-        g_cellPos.clear();
-        g_headers.clear();
-        g_hoverCell = -1;
-        g_previewEntry = -1;
-        g_dirty = true;
-    }
+    if (!g_grid)
+        ForgetCells(); // first attach, or the first since a GUI reload: build the cells anew
     g_headerTemplate = headerTemplate;
     g_picker = picker;
     g_grid = grid;
@@ -796,20 +792,19 @@ void Picker_OnGuiLoaded()
     // The game rebuilt its GUI (the loader's GUI_LOADED event): every item found before is gone, and the cells were
     // clones of the old template. Forget them all; the next Picker_Attach finds the new items and clones new cells.
     for (void** item : {&g_picker, &g_grid, &g_template, &g_headerTemplate, &g_screen, &g_track, &g_thumb, &g_preview,
-                        &g_previewImage, &g_previewImageSmall, &g_title, &g_hideUsedButton, &g_randomButton, &g_previewName,
-                        &g_previewUsed, &g_previewCurrent, &g_statusCount, &g_statusUsed})
+                        &g_previewImage, &g_previewImageSmall, &g_title, &g_hideUsedButton, &g_randomButton,
+                        &g_previewName, &g_previewUsed, &g_previewCurrent, &g_statusCount, &g_statusUsed})
         *item = nullptr;
     for (FilterButton& f : g_filters)
         f.ptr = nullptr;
     g_portrait = nullptr;
     g_infoShift.clear();
-    g_cells.clear();
-    g_cellPos.clear();
-    g_cellEntry.clear();
-    g_headers.clear();
-    g_hoverCell = -1;
-    g_previewEntry = -1;
-    g_dirty = true;
+    ForgetCells();
+    g_rows.clear();
+    g_entries.clear();
+    g_groups.clear();
+    g_top = 0;
+    g_builtFor = nullptr;
 }
 
 void Picker_Tick()
@@ -845,14 +840,15 @@ bool Picker_StepPortrait(bool next)
     // The stock arrows go wrong when the trooper's portrait isn't in its class's pool (eg. a mod's class-tagged
     // portraits, with the trooper wearing one from another class): they fall back to library entry 0, then accept any
     // portrait of the unit, so every press lands on the same first/last one (see CLAUDE.md).
-    void* trooper = CurrentTrooper();
+    void* trooper = game::CustomizeSelection();
     if (!trooper)
         return false;
     std::vector<portraits::Entry> pool = portraits::ForTrooper(trooper, portraits::UnitFilter::ThisUnit).entries;
     if (pool.empty())
         return false;
     const char* current = portraits::TrooperTex(trooper);
-    auto it = std::find_if(pool.begin(), pool.end(), [&](const portraits::Entry& e) { return _stricmp(e.tex, current) == 0; });
+    auto it = std::find_if(pool.begin(), pool.end(),
+                           [&](const portraits::Entry& e) { return _stricmp(e.tex, current) == 0; });
     size_t n = pool.size();
     size_t idx;
     if (it == pool.end())
@@ -871,5 +867,5 @@ void Picker_SetEnabled(bool on)
     // Picker_Attach shows it or not
     void* button = gui::Find(game::GuiRoot(), kOpenButton);
     if (button && gui::Parent(button) != game::GuiRoot())
-        ShowIf(button, on);
+        gui::ShowIf(button, on);
 }
