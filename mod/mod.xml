@@ -1,14 +1,9 @@
 <!--
 "title" uniquely identifies the mod name in Steam Workshop. Once published to workshop, the mod name can no longer be changed.
 "tags" only show up in Steam Workshop: Missions,Campaign,New Unit,UI,Equipment,Sound,Translation,Total Conversion,Other
-"gameVersion" game version with which the mod is compatible (1.12 -> 112)
+"gameVersion" game version with which the mod is compatible (1.14 -> 114)
+"changeNotes" only used when updating an already published mod
+"ugcId" the published Workshop item, written by the game on publishing. Kept here so an install updates that item
+instead of offering to publish a new one (install.ps1 never replaces a mod.xml holding another id).
 -->
-<Mod
-	title="era's UI Enhancements"
-	description="A better trooper Customization screen: pick weapons and gear for every slot (including Trooper Toolbox slots) from a compact grid of icons grouped by type, hide slots the trooper has nothing for, choose any portrait from a grid, see breaching gear (lockpick, crowbar, halligan) in the trooper hover tooltip, and see which squads completed each campaign on the campaign selection screen. Requires the Door Kickers 2 Native Mod Loader."
-	author="Era"
-	tags="UI"
-	changeNotes=""
-	languageMod=""
-	gameVersion="114"
-/>
+<Mod title="era&apos;s UI Enhancements" gameVersion="114" author="\era" description="Enhanced UI." changeNotes="" languageMod="" tags="UI" ugcId="3850719310"/>

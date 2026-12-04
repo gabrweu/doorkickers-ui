@@ -32,7 +32,7 @@
 
 // The loader reads this from the DLL without running it. It gives the name on the Native mods screen and in the
 // Workshop prompt, and the plugin API version this needs.
-DK2ML_PLUGIN_MANIFEST(1,"era's UI Enhancements", PLUGIN_VERSION, "Era", "", 114);
+DK2ML_PLUGIN_MANIFEST(1,"era's UI Enhancements", PLUGIN_VERSION, "era", "", 114);
 
 namespace {
 

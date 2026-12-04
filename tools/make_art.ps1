@@ -1,6 +1,4 @@
 # Draws the mod's own art, in the colors of the game's menus (cream f0e3cc / dark 40392b / orange f97b03):
-#   mod/mod_image.jpg                                       the Mods menu / Workshop thumbnail: a grid of rifle
-#                                                           silhouettes under header bars, one marked as equipped
 #   mod/textures/gui/dk2ml_ps_open_normal.tga, _hover.tga   the portrait picker's "choose portrait" button (48x48,
 #                                                           a ring and 2x2 head-and-shoulders figures: a clear cream
 #                                                           (the UI's white) outline at rest, and the stock (i)'s
@@ -24,68 +22,8 @@ Add-Type -AssemblyName System.Drawing
 
 $cream = [Drawing.Color]::FromArgb(0xf0, 0xe3, 0xcc)
 $dark = [Drawing.Color]::FromArgb(0x40, 0x39, 0x2b)
-$tile = [Drawing.Color]::FromArgb(0x60, 0x5a, 0x4f)
 $orange = [Drawing.Color]::FromArgb(0xf9, 0x7b, 0x03)
 $modDir = Join-Path $PSScriptRoot '..\mod'
-
-# a rifle facing right in a w x h box at (x, y): stock, body, magazine, grip, barrel
-function Draw-Rifle($g, $brush, $x, $y, $w, $h) {
-    $f = { param($fx, $fy, $fw, $fh) $g.FillRectangle($brush, [single]($x + $fx * $w), [single]($y + $fy * $h), [single]($fw * $w), [single]($fh * $h)) }
-    & $f 0.02 0.30 0.20 0.30   # stock
-    & $f 0.20 0.25 0.45 0.25   # receiver
-    & $f 0.65 0.32 0.33 0.10   # barrel
-    & $f 0.45 0.50 0.09 0.38   # magazine
-    & $f 0.27 0.50 0.07 0.28   # grip
-}
-
-$size = 512
-$scale = 4 # drawn large and scaled down, for smooth edges
-$s = $size * $scale
-$big = New-Object Drawing.Bitmap $s, $s
-$g = [Drawing.Graphics]::FromImage($big)
-$g.SmoothingMode = 'AntiAlias'
-$g.Clear($dark)
-
-$margin = $s * 0.07
-$gap = $s * 0.035
-$cols = 3; $rows = 5
-$header = $s * 0.035
-$cellW = ($s - 2 * $margin - ($cols - 1) * $gap) / $cols
-$cellH = ($s - 2 * $margin - $rows * $gap - 2 * ($header + $gap)) / $rows
-$tileBrush = New-Object Drawing.SolidBrush $tile
-$creamBrush = New-Object Drawing.SolidBrush $cream
-$orangeBrush = New-Object Drawing.SolidBrush $orange
-$y = $margin
-foreach ($group in @(3, 2)) { # two groups: a header bar, then rows of tiles
-    $g.FillRectangle($orangeBrush, [single]$margin, [single]($y + $header * 0.6), [single]($s - 2 * $margin), [single]($header * 0.4))
-    $y += $header + $gap
-    for ($row = 0; $row -lt $group; $row++) {
-        for ($col = 0; $col -lt $cols; $col++) {
-            $x = $margin + $col * ($cellW + $gap)
-            $g.FillRectangle($tileBrush, [single]$x, [single]$y, [single]$cellW, [single]$cellH)
-            $equipped = ($group -eq 3 -and $row -eq 1 -and $col -eq 1)
-            if ($equipped) {
-                $pen = New-Object Drawing.Pen $orange, ([single]($s * 0.008))
-                $g.DrawRectangle($pen, [single]$x, [single]$y, [single]$cellW, [single]$cellH)
-            }
-            Draw-Rifle $g $creamBrush ($x + $cellW * 0.1) ($y + $cellH * 0.15) ($cellW * 0.8) ($cellH * 0.7)
-        }
-        $y += $cellH + $gap
-    }
-}
-
-$small = New-Object Drawing.Bitmap $size, $size
-$gs = [Drawing.Graphics]::FromImage($small)
-$gs.InterpolationMode = 'HighQualityBicubic'
-$gs.PixelOffsetMode = 'HighQuality'
-$gs.DrawImage($big, 0, 0, $size, $size)
-$g.Dispose(); $gs.Dispose(); $big.Dispose()
-
-New-Item -ItemType Directory -Force $modDir | Out-Null
-$path = Join-Path $modDir 'mod_image.jpg'
-$small.Save($path, [Drawing.Imaging.ImageFormat]::Jpeg)
-$small.Dispose()
-(Get-Item $path).FullName
 
 # --- the portrait picker's button ---
 
